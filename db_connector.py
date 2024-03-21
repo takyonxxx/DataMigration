@@ -7,9 +7,9 @@ import multiprocessing.pool
 import functools
 import psycopg2
 import psycopg2.extras
-from sqlalchemy import create_engine, MetaData, Table
+# from sqlalchemy import create_engine, MetaData, Table
 
-from maps import migration_map
+from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map
 
 logger = logging.getLogger(__name__)
 
@@ -165,51 +165,69 @@ class PostgresSQLCon(DBConnector):
         return self.to_connected
 
     def migrate(self):
-        # print("Processing {}.{}".format(self.from_db_name, self.from_db_schema))
-        tree_from = self.get_tree_from()
 
-        for table in tree_from:
-            if table['table_name'] not in migration_map:
-                continue
-            try:
-                source_table_desc = '{}.{}'.format(table['table_schema'], table['table_name'])
-                target_table_name = migration_map[table['table_name']]
+        try:
+            # Loop through tables in the tree
+            for table in ['via_process', 'via_process_detail', 'via_transaction']:
+                if table not in migration_map:
+                    continue
+
+                # Get source and target table descriptions
+                source_table_desc = '{}.{}'.format(self.from_db_schema, table)
+                target_table_name = migration_map[table]
                 target_table_desc = '{}.{}'.format(self.to_db_schema, target_table_name)
 
-                # print(f"Copying data from {source_table_desc} to {target_table_desc}")
-                with self.from_conn.cursor() as cursor:
-                    # Get common columns between source and target tables
-                    cursor.execute(f"SELECT column_name FROM information_schema.columns "
-                                   f"WHERE table_schema = '{table['table_schema']}' "
-                                   f"AND table_name = '{table['table_name']}'")
-                    source_columns = [row[0] for row in cursor.fetchall()]
+                column_map = None
+                if table == 'via_process':
+                    column_map = via_process_map
+                elif table == 'via_process_detail':
+                    column_map = via_process_detail_map
+                elif table == 'via_transaction':
+                    column_map = via_transaction_map
+                if column_map is None:
+                    continue
 
-                with self.to_conn.cursor() as cursor:
-                    cursor.execute(f"SELECT column_name FROM information_schema.columns "
-                                   f"WHERE table_schema = '{self.to_db_schema}' "
-                                   f"AND table_name = '{target_table_name}'")
-                    target_columns = [row[0] for row in cursor.fetchall()]
+                # Construct the column list for the SELECT query
+                column_list = []
+                for source_column, target_column in column_map.items():
+                    # Handle renamed keys for created_date and updated_date
+                    if source_column == 'operation_date_created':
+                        column_list.append(f"operation_date AS {target_column}")
+                    elif source_column == 'operation_date_updated':
+                        column_list.append(f"operation_date AS {target_column}")
+                    elif source_column == 'request_id':
+                        with self.from_conn.cursor() as cursor:
+                            cursor.execute(f"SELECT request_id FROM {source_table_desc}")
+                            request_ids = cursor.fetchall()
+                            print(len(request_ids))
+                            # for request_id in request_ids:
+                            #     print(request_id[0])
+                        column_list.append(f"request_id AS {target_column}")
+                    else:
+                        # Check if the source column exists
+                        with self.from_conn.cursor() as cursor:
+                            cursor.execute(f"SELECT column_name FROM information_schema.columns "
+                                           f"WHERE table_schema = '{self.from_db_schema}' "
+                                           f"AND table_name = '{table}' "
+                                           f"AND column_name = '{source_column}'")
+                            if cursor.fetchone() is None:
+                                print(f"Column '{source_column}' not found in source table '{table}'.")
+                                continue
+                        column_list.append(f"{source_column} AS {target_column}")
 
-                common_columns = set(source_columns).intersection(target_columns)
-                print(table['table_name'], target_table_name)
-                print(common_columns)
+                # Construct the SQL query to copy data
+                sql_query = f"INSERT INTO {target_table_desc} SELECT {', '.join(column_list)} FROM {source_table_desc}"
 
-                # Fetch data from source table and insert into target table
-                # cursor.execute(f"SELECT {', '.join(common_columns)} FROM {source_table_desc}")
-                # rows = cursor.fetchall()
+            #     # Execute the SQL query
+            #     with self.from_conn.cursor() as cursor:
+            #         cursor.execute(sql_query)
+            #
+            # # Commit the transaction
+            # self.to_conn.commit()
 
-                # for row in rows:
-                #     placeholders = ', '.join(['%s'] * len(common_columns))
-                #     insert_query = (f"INSERT INTO {target_table_desc} ({', '.join(common_columns)}) "
-                #                     f"VALUES ({placeholders})")
-                #     with self.to_conn.cursor() as target_cursor:
-                #         target_cursor.execute(insert_query, row)
-
-                self.to_conn.commit()
-
-            except Exception as err:
-                print("process_tables: {}".format(err))
-                self.from_conn.rollback()  # due to 'current transaction is aborted' error
+        except Exception as err:
+            print("Error during migration: {}".format(err))
+            self.to_conn.rollback()
 
         print("Migration completed.")
 
@@ -272,3 +290,4 @@ class PostgresSQLCon(DBConnector):
 #     with engine_target.connect() as conn2:
 #         result = conn2.execute(insert_query)
 #         print(f"{result.rowcount} rows inserted into {table_target_name} table.")
+
