@@ -4,14 +4,14 @@ import threading
 from db_connector import PostgresSQLCon
 
 
-def test_connection():
+def test_connection(config):
     # Extract connection parameters for the old database
-    uri = config_from_data.get("uri", "")
-    db_name = config_from_data.get("db_name", "")
-    db_schema = config_from_data.get("db_schema", "")
-    username = config_from_data.get("username", "")
-    password = config_from_data.get("password", "")
-    port = config_from_data.get("port", 5432)
+    uri = config.get("uri", "")
+    db_name = config.get("db_name", "")
+    db_schema = config.get("db_schema", "")
+    username = config.get("username", "")
+    password = config.get("password", "")
+    port = config.get("port", 5432)
 
     try:
         # Attempt to establish a connection to the old database
@@ -28,10 +28,11 @@ def test_connection():
 
 
 if __name__ == '__main__':
+
     # old via core db
     config_from_data = {
         "uri": "10.10.16.51",
-        "db_name": "subscription_stage",
+        "db_name": "subscription_sandbox",
         "db_schema": "iys",
         "username": "yugabyte",
         "password": "",
@@ -48,7 +49,7 @@ if __name__ == '__main__':
         "port": 5000
     }
 
-    db_thread = threading.Thread(target=test_connection)
+    db_thread = threading.Thread(target=test_connection, args=(config_from_data,))
     db_thread.start()
 
     # db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
