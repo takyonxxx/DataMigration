@@ -7,6 +7,9 @@ import multiprocessing.pool
 import functools
 import psycopg2
 import psycopg2.extras
+from sqlalchemy import create_engine, MetaData, Table
+
+from maps import migration_map
 
 logger = logging.getLogger(__name__)
 
@@ -166,45 +169,6 @@ class PostgresSQLCon(DBConnector):
         print("Processing {}.{}".format(self.from_db_name, self.from_db_schema))
         tree_from = self.get_tree_from()
 
-        # Define a mapping from source tables to target tables
-        # core_table_mapping = {
-        #     "base_document": "base_document",
-        #     "brand_keywords": "brand_keywords",
-        #     "consent_hash_link": "consent_hash_link",
-        #     "consent_hash_link_request_ids": "consent_hash_link_request_ids",
-        #     "message": "message",
-        #     "notification_template_for_via": "notification_template_for_via",
-        #     "registration": "registration",
-        #     "subscription": "subscription",
-        #     "subscription_package": "subscription_package",
-        #     "via_process": "via_process",
-        #     "via_process_detail": "via_process_detail",
-        #     "via_report": "via_report",
-        #     "via_signed_document": "via_signed_document",
-        #     "via_subscription": "via_subscription",
-        #     "via_subscription_package": "via_subscription_package",
-        #     "via_transaction": "via_transaction",
-        # }
-
-        migration_map = {
-            "via_process": "tbl_request",
-            "via_process_detail": "tbl_request_detail",
-            "via_transaction": "tbl_transaction",
-            # "base_document": "otomatik yeni form oluşturulacak",
-            # "brand_keywords": "taşınmayacak",
-            # "registration": "taşınmayacak.",
-            # "subscription": "taşınmayacak.",
-            # "subscription_package": "taşınmayacak.",
-            # "via_report": "taşınmayacak.",
-            # "via_subscription": "taşınmayacak.",
-            # "via_subscription_package": "taşınmayacak.",
-            # "consent_hash_link": "via - core'da tablo oluşturulacak ve daha sonra taşınacak",
-            # "consent_hash_link_request_ids": "via - core'da tablo oluşturulacak ve daha sonra taşınacak.",
-            # "message": "via - core'da tablo oluşturulacak ve daha sonra taşınacak.",
-            # "notification_template_for_via": "iys - coreda via için kullanılıyor daha sonra taşınacak.",
-            # "via_signed_document": "via - core'da tablo oluşturulacak ve daha sonra taşınacak",
-        }
-
         for table in tree_from:
             with self.from_conn.cursor() as cursor:
                 if table['table_name'] not in migration_map:
@@ -216,17 +180,31 @@ class PostgresSQLCon(DBConnector):
 
                     print(f"Copying data from {source_table_desc} to {target_table_desc}")
 
-                    cursor.execute(f"SELECT * FROM {source_table_desc}")
-                    dict_rows = cursor.fetchall()
-                    columns = [column[0] for column in cursor.description]
+                    # Get common columns between source and target tables
+                    cursor.execute(f"SELECT column_name FROM information_schema.columns "
+                                   f"WHERE table_schema = '{table['table_schema']}' "
+                                   f"AND table_name = '{table['table_name']}'")
+                    source_columns = [row[0] for row in cursor.fetchall()]
 
-                    for row in dict_rows:
-                        print(tuple(row))
+                    cursor.execute(f"SELECT column_name FROM information_schema.columns "
+                                   f"WHERE table_schema = '{self.to_db_schema}' "
+                                   f"AND table_name = '{target_table_name}'")
+                    target_columns = [row[0] for row in cursor.fetchall()]
+
+                    common_columns = set(source_columns).intersection(target_columns)
+
+                    # Fetch data from source table and insert into target table
+                    cursor.execute(f"SELECT {', '.join(common_columns)} FROM {source_table_desc}")
+                    rows = cursor.fetchall()
+                    for row in rows:
+                        print(row)
+                        # placeholders = ', '.join(['%s'] * len(common_columns))
+                        # insert_query = (f"INSERT INTO {target_table_desc} ({', '.join(common_columns)}) "
+                        #                 f"VALUES ({placeholders})")
                         # with self.to_conn.cursor() as target_cursor:
-                        #     target_cursor.execute(f"INSERT INTO {target_table_desc} ({', '.join(columns)}) "
-                        #                           f"VALUES ({', '.join(['%s' for _ in columns])})", tuple(row))
+                        #     target_cursor.execute(insert_query, row)
 
-                    # self.to_conn.commit()
+                    self.to_conn.commit()
 
                 except Exception as err:
                     print("process_tables: {}".format(err))
@@ -252,3 +230,44 @@ class PostgresSQLCon(DBConnector):
 
         if self.from_conn and self.to_conn:
             self.migrate_async()
+#
+# for table in tree_from:
+#     table_source_name = table['table_name']
+#     table_target_name = migration_map[table['table_name']]
+#
+#     # Create SQLAlchemy engine instances
+#     engine_source = create_engine(self.from_conn)
+#     engine_target = create_engine(self.to_conn)
+#
+#     # Reflect tables from the databases
+#     metadata_source = MetaData()
+#     metadata_source.reflect(bind=engine_source, schema=self.from_db_schema, only=[table_source_name])
+#     table_source = Table(table_source_name, metadata_source, autoload=True, autoload_with=engine_source)
+#
+#     metadata_target = MetaData()
+#     metadata_target.reflect(bind=engine_target, schema=self.to_db_schema, only=[table_target_name])
+#     table_target = Table(table_target_name, metadata_target, autoload=True, autoload_with=engine_target)
+#
+#     # Check if table_target is a valid SQLAlchemy Table object
+#     if not isinstance(table_target, Table):
+#         print("table_target is not a valid SQLAlchemy Table object.")
+#         continue  # Skip to the next table in case of an invalid table_target
+#
+#     # Retrieve column names from the source table
+#     columns_to_copy = list(table_source.columns.keys()) if isinstance(table_source, Table) else []
+#
+#     # Retrieve column names from the target table
+#     columns_to_match = list(table_target.columns.keys())
+#
+#     # Filter column names from table_target that are also present in columns_to_copy
+#     columns_to_match = [column_name for column_name in columns_to_match if column_name in columns_to_copy]
+#
+#     # Build and execute SQL statement to copy data
+#     # Assuming there's a column named 'user_id' in both tables
+#     query = table_source.select().where(table_source.c.user_id == table_target.c.user_id)
+#
+#     insert_query = table_target.insert().from_select(columns_to_match, query)
+#
+#     with engine_target.connect() as conn2:
+#         result = conn2.execute(insert_query)
+#         print(f"{result.rowcount} rows inserted into {table_target_name} table.")

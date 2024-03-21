@@ -1,0 +1,38 @@
+# Define a mapping from source tables to target tables
+# core_table_mapping = {
+#     "base_document": "base_document",
+#     "brand_keywords": "brand_keywords",
+#     "consent_hash_link": "consent_hash_link",
+#     "consent_hash_link_request_ids": "consent_hash_link_request_ids",
+#     "message": "message",
+#     "notification_template_for_via": "notification_template_for_via",
+#     "registration": "registration",
+#     "subscription": "subscription",
+#     "subscription_package": "subscription_package",
+#     "via_process": "via_process",
+#     "via_process_detail": "via_process_detail",
+#     "via_report": "via_report",
+#     "via_signed_document": "via_signed_document",
+#     "via_subscription": "via_subscription",
+#     "via_subscription_package": "via_subscription_package",
+#     "via_transaction": "via_transaction",
+# }
+
+migration_map = {
+    "via_process": "tbl_request",
+    "via_process_detail": "tbl_request_detail",
+    "via_transaction": "tbl_transaction",
+    # "base_document": "otomatik yeni form oluşturulacak",
+    # "brand_keywords": "taşınmayacak",
+    # "registration": "taşınmayacak.",
+    # "subscription": "taşınmayacak.",
+    # "subscription_package": "taşınmayacak.",
+    # "via_report": "taşınmayacak.",
+    # "via_subscription": "taşınmayacak.",
+    # "via_subscription_package": "taşınmayacak.",
+    # "consent_hash_link": "via - core'da tablo oluşturulacak ve daha sonra taşınacak",
+    # "consent_hash_link_request_ids": "via - core'da tablo oluşturulacak ve daha sonra taşınacak.",
+    # "message": "via - core'da tablo oluşturulacak ve daha sonra taşınacak.",
+    # "notification_template_for_via": "iys - coreda via için kullanılıyor daha sonra taşınacak.",
+    # "via_signed_document": "via - core'da tablo oluşturulacak ve daha sonra taşınacak",
+}
