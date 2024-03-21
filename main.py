@@ -49,12 +49,12 @@ if __name__ == '__main__':
         "port": 5000
     }
 
-    db_thread = threading.Thread(target=test_connection, args=(config_from_data,))
-    db_thread.start()
+    # db_thread = threading.Thread(target=test_connection, args=(config_from_data,))
+    # db_thread.start()
 
-    # db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
-    # db_adaptor.migrate_tables()
-    # if db_adaptor.is_connected_from():
-    #     db_adaptor.disconnect_from()
-    # if db_adaptor.is_connected_to():
-    #     db_adaptor.disconnect_to()
+    db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
+    db_adaptor.migrate_tables()
+    if db_adaptor.is_connected_from():
+        db_adaptor.disconnect_from()
+    if db_adaptor.is_connected_to():
+        db_adaptor.disconnect_to()

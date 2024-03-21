@@ -19,7 +19,7 @@ migration_map = {
     # "via_signed_document": "via - core'da tablo oluşturulacak ve daha sonra taşınacak",
 }
 
-via_process_column_map = {
+via_process_map = {
     'creation_date': 'request_date',
     'user_id': 'user_id',
     'iys_code': 'iys_code',
@@ -34,7 +34,7 @@ via_process_column_map = {
     'username': 'username'
 }
 
-via_process_detail_column_map = {
+via_process_detail_map = {
     'brand_code': 'request_id',
     'operation_status': 'brand_code',
     'type': 'operation_status',
@@ -44,7 +44,7 @@ via_process_detail_column_map = {
     'properties': 'properties'  # manage from code
 }
 
-via_transaction_column_map = {
+via_transaction_map = {
     'current_via_credit': 'current_via_credit',
     'iys_code': 'iys_code',
     'transaction_amount': 'transaction_amount',

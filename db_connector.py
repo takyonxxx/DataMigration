@@ -78,7 +78,6 @@ class PostgresSQLCon(DBConnector):
 
     @timeout(5.0)
     def connect_from(self):
-        print(self.from_db_name, self.from_username, self.from_password, self.from_uri, self.from_port)
         try:
             with psycopg2.connect(dbname=self.from_db_name,
                                   user=self.from_username,
@@ -166,49 +165,51 @@ class PostgresSQLCon(DBConnector):
         return self.to_connected
 
     def migrate(self):
-        print("Processing {}.{}".format(self.from_db_name, self.from_db_schema))
+        # print("Processing {}.{}".format(self.from_db_name, self.from_db_schema))
         tree_from = self.get_tree_from()
 
         for table in tree_from:
-            with self.from_conn.cursor() as cursor:
-                if table['table_name'] not in migration_map:
-                    continue
-                try:
-                    source_table_desc = '{}.{}'.format(table['table_schema'], table['table_name'])
-                    target_table_name = migration_map[table['table_name']]
-                    target_table_desc = '{}.{}'.format(self.to_db_schema, target_table_name)
+            if table['table_name'] not in migration_map:
+                continue
+            try:
+                source_table_desc = '{}.{}'.format(table['table_schema'], table['table_name'])
+                target_table_name = migration_map[table['table_name']]
+                target_table_desc = '{}.{}'.format(self.to_db_schema, target_table_name)
 
-                    print(f"Copying data from {source_table_desc} to {target_table_desc}")
-
+                # print(f"Copying data from {source_table_desc} to {target_table_desc}")
+                with self.from_conn.cursor() as cursor:
                     # Get common columns between source and target tables
                     cursor.execute(f"SELECT column_name FROM information_schema.columns "
                                    f"WHERE table_schema = '{table['table_schema']}' "
                                    f"AND table_name = '{table['table_name']}'")
                     source_columns = [row[0] for row in cursor.fetchall()]
 
+                with self.to_conn.cursor() as cursor:
                     cursor.execute(f"SELECT column_name FROM information_schema.columns "
                                    f"WHERE table_schema = '{self.to_db_schema}' "
                                    f"AND table_name = '{target_table_name}'")
                     target_columns = [row[0] for row in cursor.fetchall()]
 
-                    common_columns = set(source_columns).intersection(target_columns)
+                common_columns = set(source_columns).intersection(target_columns)
+                print(table['table_name'], target_table_name)
+                print(common_columns)
 
-                    # Fetch data from source table and insert into target table
-                    cursor.execute(f"SELECT {', '.join(common_columns)} FROM {source_table_desc}")
-                    rows = cursor.fetchall()
-                    for row in rows:
-                        print(row)
-                        # placeholders = ', '.join(['%s'] * len(common_columns))
-                        # insert_query = (f"INSERT INTO {target_table_desc} ({', '.join(common_columns)}) "
-                        #                 f"VALUES ({placeholders})")
-                        # with self.to_conn.cursor() as target_cursor:
-                        #     target_cursor.execute(insert_query, row)
+                # Fetch data from source table and insert into target table
+                # cursor.execute(f"SELECT {', '.join(common_columns)} FROM {source_table_desc}")
+                # rows = cursor.fetchall()
 
-                    self.to_conn.commit()
+                # for row in rows:
+                #     placeholders = ', '.join(['%s'] * len(common_columns))
+                #     insert_query = (f"INSERT INTO {target_table_desc} ({', '.join(common_columns)}) "
+                #                     f"VALUES ({placeholders})")
+                #     with self.to_conn.cursor() as target_cursor:
+                #         target_cursor.execute(insert_query, row)
 
-                except Exception as err:
-                    print("process_tables: {}".format(err))
-                    self.from_conn.rollback()  # due to 'current transaction is aborted' error
+                self.to_conn.commit()
+
+            except Exception as err:
+                print("process_tables: {}".format(err))
+                self.from_conn.rollback()  # due to 'current transaction is aborted' error
 
         print("Migration completed.")
 
