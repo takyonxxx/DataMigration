@@ -4,7 +4,7 @@ migration_map = {
     "via_process": "tbl_request",
     "via_process_detail": "tbl_request_detail",
     "via_transaction": "tbl_transaction",
-    "base_document": "base_document",
+    # "base_document":  "taşınmayacak",
     # "brand_keywords": "taşınmayacak",
     # "registration": "taşınmayacak.",
     # "subscription": "taşınmayacak.",
@@ -28,7 +28,7 @@ via_process_map = {
     'recipient_id_number': 'recipient_id_number',
     'verification_type': 'source_id',
     'request_id': 'request_id',
-    # 'form_id': 'form_id',
+    # 'form_id': 'form_id', her base_doc_id için bir form id oluşturulacak
     'source': 'source',
     'username': 'username'
 }

@@ -9,7 +9,7 @@ import psycopg2
 import psycopg2.extras
 # from sqlalchemy import create_engine, MetaData, Table
 
-from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map
+from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
 
 logger = logging.getLogger(__name__)
 
@@ -167,11 +167,9 @@ class PostgresSQLCon(DBConnector):
     def migrate(self):
 
         try:
-            # Loop through tables in the tree
-            for table in ['via_process', 'via_process_detail', 'via_transaction']:
-                if table not in migration_map:
-                    continue
-
+            print("")
+            # Loop through tables in the migration_map
+            for table in migration_map:
                 # Get source and target table descriptions
                 source_table_desc = '{}.{}'.format(self.from_db_schema, table)
                 target_table_name = migration_map[table]
@@ -184,25 +182,21 @@ class PostgresSQLCon(DBConnector):
                     column_map = via_process_detail_map
                 elif table == 'via_transaction':
                     column_map = via_transaction_map
+                elif table == 'base_document':
+                    column_map = base_document_map
                 if column_map is None:
                     continue
 
                 # Construct the column list for the SELECT query
                 column_list = []
+                print(table, "\n======================================================")
                 for source_column, target_column in column_map.items():
+                    print(source_column, " -", target_column)
                     # Handle renamed keys for created_date and updated_date
                     if source_column == 'operation_date_created':
                         column_list.append(f"operation_date AS {target_column}")
                     elif source_column == 'operation_date_updated':
                         column_list.append(f"operation_date AS {target_column}")
-                    elif source_column == 'request_id':
-                        with self.from_conn.cursor() as cursor:
-                            cursor.execute(f"SELECT request_id FROM {source_table_desc}")
-                            request_ids = cursor.fetchall()
-                            print(len(request_ids))
-                            # for request_id in request_ids:
-                            #     print(request_id[0])
-                        column_list.append(f"request_id AS {target_column}")
                     else:
                         # Check if the source column exists
                         with self.from_conn.cursor() as cursor:
@@ -217,7 +211,9 @@ class PostgresSQLCon(DBConnector):
 
                 # Construct the SQL query to copy data
                 sql_query = f"INSERT INTO {target_table_desc} SELECT {', '.join(column_list)} FROM {source_table_desc}"
-
+                print("")
+                print(sql_query)
+                print("")
             #     # Execute the SQL query
             #     with self.from_conn.cursor() as cursor:
             #         cursor.execute(sql_query)
@@ -231,9 +227,58 @@ class PostgresSQLCon(DBConnector):
 
         print("Migration completed.")
 
+    def transfer_files(self):
+        try:
+            print("Transferring old core files to via-manager")
+            source_table_desc = '{}.{}'.format(self.from_db_schema, "via_process")
+
+            with self.from_conn.cursor() as cursor:
+                cursor.execute(f"SELECT DISTINCT base_doc_link, base_doc_id FROM {source_table_desc}")
+                rows = cursor.fetchall()
+                print(len(rows))
+                for row in rows:
+                    print(row)
+        except Exception as err:
+            print("Error during transfer_files: {}".format(err))
+
+    def update_form_ids(self):
+        try:
+            print("Updating form_ids")
+            source_table_desc = '{}.{}'.format(self.from_db_schema, "via_process")
+
+            with self.from_conn.cursor() as cursor:
+                cursor.execute(f"SELECT base_doc_id FROM {source_table_desc}")
+                docs = cursor.fetchall()
+                print(len(docs))
+                for doc_id in docs:
+                    print(doc_id[0])
+
+        except Exception as err:
+            print("Error during update_form_ids: {}".format(err))
+
     def migrate_async(self):
         def make_request():
             return self.migrate()
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(make_request)
+            for completed_future in as_completed([future]):
+                return_value = completed_future.result()
+                return return_value
+
+    def transfer_files_async(self):
+        def make_request():
+            return self.transfer_files()
+
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(make_request)
+            for completed_future in as_completed([future]):
+                return_value = completed_future.result()
+                return return_value
+
+    def update_form_ids_async(self):
+        def make_request():
+            return self.update_form_ids()
 
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future = executor.submit(make_request)
@@ -248,46 +293,6 @@ class PostgresSQLCon(DBConnector):
             self.connect_from()
 
         if self.from_conn and self.to_conn:
-            self.migrate_async()
-#
-# for table in tree_from:
-#     table_source_name = table['table_name']
-#     table_target_name = migration_map[table['table_name']]
-#
-#     # Create SQLAlchemy engine instances
-#     engine_source = create_engine(self.from_conn)
-#     engine_target = create_engine(self.to_conn)
-#
-#     # Reflect tables from the databases
-#     metadata_source = MetaData()
-#     metadata_source.reflect(bind=engine_source, schema=self.from_db_schema, only=[table_source_name])
-#     table_source = Table(table_source_name, metadata_source, autoload=True, autoload_with=engine_source)
-#
-#     metadata_target = MetaData()
-#     metadata_target.reflect(bind=engine_target, schema=self.to_db_schema, only=[table_target_name])
-#     table_target = Table(table_target_name, metadata_target, autoload=True, autoload_with=engine_target)
-#
-#     # Check if table_target is a valid SQLAlchemy Table object
-#     if not isinstance(table_target, Table):
-#         print("table_target is not a valid SQLAlchemy Table object.")
-#         continue  # Skip to the next table in case of an invalid table_target
-#
-#     # Retrieve column names from the source table
-#     columns_to_copy = list(table_source.columns.keys()) if isinstance(table_source, Table) else []
-#
-#     # Retrieve column names from the target table
-#     columns_to_match = list(table_target.columns.keys())
-#
-#     # Filter column names from table_target that are also present in columns_to_copy
-#     columns_to_match = [column_name for column_name in columns_to_match if column_name in columns_to_copy]
-#
-#     # Build and execute SQL statement to copy data
-#     # Assuming there's a column named 'user_id' in both tables
-#     query = table_source.select().where(table_source.c.user_id == table_target.c.user_id)
-#
-#     insert_query = table_target.insert().from_select(columns_to_match, query)
-#
-#     with engine_target.connect() as conn2:
-#         result = conn2.execute(insert_query)
-#         print(f"{result.rowcount} rows inserted into {table_target_name} table.")
-
+            self.transfer_files_async()
+            # self.migrate_async()
+            # self.update_form_ids_async()
