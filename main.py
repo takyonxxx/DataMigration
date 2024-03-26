@@ -39,6 +39,15 @@ if __name__ == '__main__':
         "port": 5433
     }
 
+    # config_from_data = {
+    #     "uri": "10.10.17.91",
+    #     "db_name": "subscription",
+    #     "db_schema": "iys",
+    #     "username": "yugabyte",
+    #     "password": "",
+    #     "port": 5433
+    # }
+
     # new via core db
     config_to_data = {
         "uri": "10.10.15.245",

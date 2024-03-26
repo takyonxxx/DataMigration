@@ -4,7 +4,7 @@ migration_map = {
     "via_process": "tbl_request",
     "via_process_detail": "tbl_request_detail",
     "via_transaction": "tbl_transaction",
-    # "base_document":  "taşınmayacak",
+    "base_document":  "idler form_idye dönüşecek",
     # "brand_keywords": "taşınmayacak",
     # "registration": "taşınmayacak.",
     # "subscription": "taşınmayacak.",

@@ -230,10 +230,11 @@ class PostgresSQLCon(DBConnector):
     def transfer_files(self):
         try:
             print("Transferring old core files to via-manager")
-            source_table_desc = '{}.{}'.format(self.from_db_schema, "via_process")
+            source_table_desc = '{}.{}'.format(self.from_db_schema, "base_document")
 
             with self.from_conn.cursor() as cursor:
-                cursor.execute(f"SELECT DISTINCT base_doc_link, base_doc_id FROM {source_table_desc}")
+                # cursor.execute(f"SELECT DISTINCT base_doc_link, base_doc_id FROM {source_table_desc}")
+                cursor.execute(f"SELECT DISTINCT base_doc_id FROM {source_table_desc}")
                 rows = cursor.fetchall()
                 print(len(rows))
                 for row in rows:
