@@ -1,5 +1,6 @@
 import concurrent
 import concurrent.futures
+import json
 import logging
 from abc import abstractmethod, ABCMeta
 from concurrent.futures import as_completed
@@ -7,6 +8,7 @@ import multiprocessing.pool
 import functools
 import psycopg2
 import psycopg2.extras
+import requests
 # from sqlalchemy import create_engine, MetaData, Table
 
 from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
@@ -230,15 +232,45 @@ class PostgresSQLCon(DBConnector):
     def transfer_files(self):
         try:
             print("Transferring old core files to via-manager")
-            source_table_desc = '{}.{}'.format(self.from_db_schema, "base_document")
+            source_table_name = "base_document"
+            # Constructing the source table description
+            source_table_desc = '{}.{}'.format(self.from_db_schema, source_table_name)
+            # Query to select the iys_code column and base_doc_id, and group by iys_code
+            select_query = f"""
+                SELECT JSON_BUILD_OBJECT(
+                    'iys_code', iys_code,
+                    'documents', JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'base_doc_id', base_doc_id,
+                            'base_doc_link', base_doc_link,
+                            'created_date', creation_date
+                        )
+                    )
+                ) AS result
+                FROM {source_table_desc}
+                GROUP BY iys_code
+            """
 
             with self.from_conn.cursor() as cursor:
-                # cursor.execute(f"SELECT DISTINCT base_doc_link, base_doc_id FROM {source_table_desc}")
-                cursor.execute(f"SELECT DISTINCT base_doc_id FROM {source_table_desc}")
-                rows = cursor.fetchall()
-                print(len(rows))
-                for row in rows:
-                    print(row)
+                cursor.execute(select_query)
+                records = cursor.fetchall()
+                # Creating a dictionary to store data grouped by iys_code
+                final_list = [list(x)[0] for x in records]
+                final_list = json.dumps(final_list)
+                final_list = json.loads(final_list)
+                print(type(final_list))
+
+                url = f"http://127.0.0.1:8000/api/create_form_by_iys_code/"
+                response = requests.post(url, json=final_list)
+
+                if response.status_code != 201:
+                    # Handle error response
+                    print('Files not transferred.')
+                    print(response.text)
+                else:
+                    # Handle successful response
+                    print('Files transferred successfully.')
+
         except Exception as err:
             print("Error during transfer_files: {}".format(err))
 
