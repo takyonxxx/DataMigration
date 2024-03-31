@@ -1,7 +1,13 @@
-import psycopg2
+import sys
 import threading
+import warnings
+
+import psycopg2
+from urllib3.exceptions import NotOpenSSLWarning
 
 from db_connector import PostgresSQLCon
+
+warnings.filterwarnings("ignore", category=NotOpenSSLWarning)
 
 # old via core db
 config_from_data = {
@@ -33,112 +39,63 @@ config_to_data = {
 }
 
 
-class Person:
-    def __init__(self, name):
-        self.name = name
-
-    def get_name(self):
-        return self.name
-
-
-class Teacher(Person):
-    def teach(self, subject):
-        print(f"{self.get_name()} is teaching {subject}")
-
-
-class Student(Person):
-    def learn(self, subject):
-        print(f"{self.get_name()} is learning {subject}")
-
-
-class School(Teacher, Student):
-    def __init__(self, name, teacher_name, student_names):
-        # Call the superclass initialization for Teacher
-        super().__init__(teacher_name)
-        # super(Student, self).__init__("Türkay")
-
-        # Create Student instances
-        self.students = [Student(student_name) for student_name in student_names]
-
-    def conduct_class(self, subject):
-        # Call the teach method from Teacher class
-        super().teach(subject)
-
-        # Call the learn method from Student class for each student
-        for student in self.students:
-            student.learn(subject)
-
-
-# db_thread = threading.Thread(target=test_connection, args=(config_from_data,))
+# db_thread = threading.Thread(target=test_db_connection, args=(config_from_data,))
 # db_thread.start()
-def test_connection(config):
-    # Extract connection parameters for the old database
-    uri = config.get("uri", "")
-    db_name = config.get("db_name", "")
-    db_schema = config.get("db_schema", "")
-    username = config.get("username", "")
-    password = config.get("password", "")
-    port = config.get("port", 5432)
+class TestDBConnectionThread(threading.Thread):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.connection_successful = False
+        self._stop_event = threading.Event()
 
-    try:
-        # Attempt to establish a connection to the old database
-        with psycopg2.connect(dbname=db_name,
-                              user=username,
-                              password=password,
-                              host=uri,
-                              port=port) as conn:
-            # Check if the connection is successful
-            if conn:
-                print(f'Connected to: {uri}:{port}/{db_name}/{db_schema}')
-    except Exception as e:
-        print(f'Failed to connect to the old database: {e}')
+    def stop(self):
+        self._stop_event.set()
+
+    def run(self):
+        try:
+            # Attempt to establish a connection to the old database
+            with psycopg2.connect(dbname=self.config.get("db_name", ""),
+                                  user=self.config.get("username", ""),
+                                  password=self.config.get("password", ""),
+                                  host=self.config.get("uri", ""),
+                                  port=self.config.get("port", 5432),
+                                  connect_timeout=3) as conn:
+                # Check if the connection is successful
+                if conn:
+                    print(
+                        f'Connected to: {self.config.get("uri", "")}:{self.config.get("port", 5432)}/{self.config.get("db_name", "")}/{self.config.get("db_schema", "")}')
+                    self.connection_successful = True
+        except Exception as e:
+            print(str(e))
+
+
+def signal_handler(sig, frame):
+    print(f"Received signal {sig}. Exiting...")
+    sys.exit(0)
 
 
 if __name__ == '__main__':
-    # db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
-    # db_adaptor.migrate_tables()
-    # if db_adaptor.is_connected_from():
-    #     db_adaptor.disconnect_from()
-    # if db_adaptor.is_connected_to():
-    #     db_adaptor.disconnect_to()
 
-    from functools import reduce
+    test_thread = TestDBConnectionThread(config_from_data)
+    test_thread.start()
+    test_thread.join(timeout=3)  # Wait for the thread to finish or timeout after 3 seconds
 
-    numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    even_numbers_map = list(map(lambda x: x % 2, numbers))
-    filtered_numbers = list(filter(lambda x: x % 2 == 0, numbers))
-    even_numbers = [x for x in numbers if x % 2 == 0]
-    # even_numbers_mapped = map(lambda x: x if x % 2 == 0 else None, numbers)
-    # even_numbers = list(filter(lambda x: x is not None, even_numbers_mapped))
-    print(even_numbers)
+    if test_thread.is_alive():
+        print("Connection test timed out.")
+    else:
+        if test_thread.connection_successful:
+            print("Connection successful!")
+            db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
+            db_adaptor.migrate_tables()
+            if db_adaptor.is_connected_from():
+                db_adaptor.disconnect_from()
+            if db_adaptor.is_connected_to():
+                db_adaptor.disconnect_to()
+        else:
+            print("Connection failed.")
 
-    squared_numbers = list(map(lambda x: x ** 2, numbers))
-    # squared_numbers = [x ** 2 for x in numbers]
-    print(squared_numbers)
-    reduced_numbers = reduce(lambda x, y: x * y, numbers)
-    print(reduced_numbers)
-    fruits = ['apple', 'banana', 'orange']
-    for index, fruit in enumerate(fruits):
-        print(index, fruit)
-
-    matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
-    flattened_matrix = [x for row in matrix for x in row]
-    print(flattened_matrix)  # Çıktı: [1, 2, 3, 4, 5, 6, 7, 8, 9]
-
-    words = ["apple", "banana", "orange", "kiwi"]
-    word_lengths = [len(word) for word in words]
-    print(word_lengths)  # Çıktı: [5, 6, 6, 4]
-
-    sentence = "hello world"
-    capitalized_chars = [char.upper() for char in sentence]
-    print(capitalized_chars)
-
-    records = ([1, 2, 3, 4, 5], [6, 7, 8, 9, 10])
-
-    final_list = [list(x)[0] for x in records]
-    print(final_list)
-
-    # Create an instance of School
-    school = School("Our School", "Mr. Smith", ["Alice", "Bob"])
-    # Conduct a class
-    school.conduct_class("Math")
+    # print("Press Ctrl+C to exit.")
+    # # SIGINT (Ctrl+C) sinyalini işleme bağlama
+    # signal.signal(signal.SIGINT, signal_handler)
+    # while True:
+    #     time.sleep(1)

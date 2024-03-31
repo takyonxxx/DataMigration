@@ -4,35 +4,13 @@ import json
 import logging
 from abc import abstractmethod, ABCMeta
 from concurrent.futures import as_completed
-import multiprocessing.pool
-import functools
 import psycopg2
 import psycopg2.extras
 import requests
-# from sqlalchemy import create_engine, MetaData, Table
-
 from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
+from test import timeout
 
 logger = logging.getLogger(__name__)
-
-
-def timeout(max_timeout):
-    """Timeout decorator, parameter in seconds."""
-
-    def timeout_decorator(item):
-        """Wrap the original function."""
-
-        @functools.wraps(item)
-        def func_wrapper(*args, **kwargs):
-            """Closure for function."""
-            pool = multiprocessing.pool.ThreadPool(processes=1)
-            async_result = pool.apply_async(item, args, kwargs)
-            # raises a TimeoutError if execution exceeds max_timeout
-            return async_result.get(max_timeout)
-
-        return func_wrapper
-
-    return timeout_decorator
 
 
 class DBConnector(metaclass=ABCMeta):
