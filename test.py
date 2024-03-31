@@ -4,6 +4,9 @@ import unittest
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
+import requests
+from sklearn.linear_model import LinearRegression
+import calendar
 from functools import reduce
 
 
@@ -156,37 +159,131 @@ def binary_search(arr, target):
     return -1
 
 
+def get_weather_data(api_key, city_name='Ankara', country_code='TR', start_date='2013-01-01', end_date='2023-12-31'):
+    # Define the API endpoint for historical weather data
+    url = f'http://api.openweathermap.org/data/2.5/onecall/timemachine?lat=39.9334&lon=32.8597&start={start_date}&end={end_date}&appid={api_key}'
+
+    # Send a GET request to the API endpoint
+    response = requests.get(url)
+
+    # Check if the request was successful
+    if response.status_code == 200:
+        # Convert the JSON response to a DataFrame
+        data = response.json()
+        weather_data = pd.DataFrame(data['hourly'])
+
+        # Convert Unix timestamp to datetime
+        weather_data['dt'] = pd.to_datetime(weather_data['dt'], unit='s')
+
+        # Rename columns
+        weather_data.rename(columns={'dt': 'Date', 'temp': 'Temperature'}, inplace=True)
+
+        # Extract dates and temperatures
+        dates = weather_data['Date']
+        temperatures = weather_data['Temperature']
+
+        return dates, temperatures
+    else:
+        print("Failed to retrieve weather data. Status code:", response.status_code)
+        return None, None
+
+
+def forecast_weather():
+    # Generate sample historical weather data
+    weather_data = None
+
+    api_key = 'YOUR_API_KEY'
+    dates, temperatures = get_weather_data(api_key)
+    if dates is not None and temperatures is not None:
+        weather_data = pd.DataFrame({'Date': dates, 'Temperature': temperatures})
+        print(weather_data.head())
+
+    if not weather_data:
+        print("Generating dummy weather data")
+        np.random.seed(0)
+        dates = pd.date_range(start='2013-01-01', end='2023-12-31', freq='D')
+        temperature = np.random.normal(loc=20, scale=5, size=len(dates))
+        weather_data = pd.DataFrame({'Date': dates, 'Temperature': temperature})
+
+    # Sample data for the next year
+    next_year_dates = pd.date_range(start='2024-01-01', end='2024-12-31', freq='D')
+    next_year_data = pd.DataFrame({'Date': next_year_dates})
+
+    # Extract month and day features from historical data
+    weather_data['Month'] = weather_data['Date'].dt.month
+    weather_data['Day'] = weather_data['Date'].dt.day
+
+    # Extract month and day features from data for the next year
+    next_year_data['Month'] = next_year_data['Date'].dt.month
+    next_year_data['Day'] = next_year_data['Date'].dt.day
+
+    # Perform linear regression for each day
+    forecasted_temperatures = []
+    for month in range(1, 13):
+        num_days = calendar.monthrange(2024, month)[1]  # Get the number of days in the month
+        for day in range(1, num_days + 1):  # Iterate over each day in the month
+            # Filter data for the current month and day
+            X_train = weather_data[(weather_data['Month'] == month) & (weather_data['Day'] == day)][['Day']]
+            y_train = weather_data[(weather_data['Month'] == month) & (weather_data['Day'] == day)]['Temperature']
+
+            # If there are no samples available for training, skip this day
+            if len(X_train) == 0 or len(y_train) == 0:
+                continue
+
+            # Train linear regression model
+            model = LinearRegression()
+            model.fit(X_train, y_train)
+
+            # Predict temperature for the next year
+            X_test = next_year_data[(next_year_data['Month'] == month) & (next_year_data['Day'] == day)][['Day']]
+
+            # If there are no samples available for prediction, skip this day
+            if len(X_test) == 0:
+                continue
+
+            forecasted_temperatures.extend(model.predict(X_test))
+
+    # Add forecasted temperatures to data for the next year
+    next_year_data['Temperature'] = forecasted_temperatures
+
+    # Display forecasted temperatures for the next year
+    print("Forecasted temperatures for the next year:")
+    print(next_year_data)
+
+
 def make_tests():
+    forecast_weather()
+
     # draw_plot()
     # # Create a test suite
-    test_suite = unittest.TestLoader().loadTestsFromTestCase(MyTest)
-    # Run the test suite
-    test_result = unittest.TextTestRunner().run(test_suite)
-    # Check if the test was successful
-    if test_result.wasSuccessful():
-        print("Tests passed successfully!")
-    else:
-        print("Tests failed!")
+    # test_suite = unittest.TestLoader().loadTestsFromTestCase(MyTest)
+    # # Run the test suite
+    # test_result = unittest.TextTestRunner().run(test_suite)
+    # # Check if the test was successful
+    # if test_result.wasSuccessful():
+    #     print("Tests passed successfully!")
+    # else:
+    #     print("Tests failed!")
 
     # test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
 
-    numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 6, 1, 2, 3, 4, 5, 11]
-    target = 6
-    result = binary_search(numbers, target)
-
-    if result != -1:
-        print(f"Element {target} is present at index {result}.")
-    else:
-        print(f"Element {target} is not present in the array.")
-
-    arr = [1, 2, 'apple', 'banana', 'cherry', 'date', 'fig', 'grape', 'kiwi', 3, 4]
-    target = 'cherry'
-    result = binary_search(arr, target)
-
-    if result != -1:
-        print(f"String '{target}' is present at index {result}.")
-    else:
-        print(f"String '{target}' is not present in the array.")
+    # numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 6, 1, 2, 3, 4, 5, 11]
+    # target = 6
+    # result = binary_search(numbers, target)
+    #
+    # if result != -1:
+    #     print(f"Element {target} is present at index {result}.")
+    # else:
+    #     print(f"Element {target} is not present in the array.")
+    #
+    # arr = [1, 2, 'apple', 'banana', 'cherry', 'date', 'fig', 'grape', 'kiwi', 3, 4]
+    # target = 'cherry'
+    # result = binary_search(arr, target)
+    #
+    # if result != -1:
+    #     print(f"String '{target}' is present at index {result}.")
+    # else:
+    #     print(f"String '{target}' is not present in the array.")
 
     # print(numbers)
     # numbers = set(sorted(numbers))
