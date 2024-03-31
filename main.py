@@ -33,6 +33,42 @@ config_to_data = {
 }
 
 
+class Person:
+    def __init__(self, name):
+        self.name = name
+
+    def get_name(self):
+        return self.name
+
+
+class Teacher(Person):
+    def teach(self, subject):
+        print(f"{self.get_name()} is teaching {subject}")
+
+
+class Student(Person):
+    def learn(self, subject):
+        print(f"{self.get_name()} is learning {subject}")
+
+
+class School(Teacher, Student):
+    def __init__(self, name, teacher_name, student_names):
+        # Call the superclass initialization for Teacher
+        super().__init__(teacher_name)
+        # super(Student, self).__init__("Türkay")
+
+        # Create Student instances
+        self.students = [Student(student_name) for student_name in student_names]
+
+    def conduct_class(self, subject):
+        # Call the teach method from Teacher class
+        super().teach(subject)
+
+        # Call the learn method from Student class for each student
+        for student in self.students:
+            student.learn(subject)
+
+
 # db_thread = threading.Thread(target=test_connection, args=(config_from_data,))
 # db_thread.start()
 def test_connection(config):
@@ -69,11 +105,13 @@ if __name__ == '__main__':
     from functools import reduce
 
     numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    even_numbers = list(map(lambda x: x % 2, numbers))
-    # even_numbers = [x for x in numbers if x % 2 == 0]
+    even_numbers_map = list(map(lambda x: x % 2, numbers))
+    filtered_numbers = list(filter(lambda x: x % 2 == 0, numbers))
+    even_numbers = [x for x in numbers if x % 2 == 0]
+    # even_numbers_mapped = map(lambda x: x if x % 2 == 0 else None, numbers)
+    # even_numbers = list(filter(lambda x: x is not None, even_numbers_mapped))
     print(even_numbers)
-    filtered_numbers = sorted(filter(lambda x: x % 2 == 0 if x != 5 else False, numbers))
-    print(filtered_numbers)
+
     squared_numbers = list(map(lambda x: x ** 2, numbers))
     # squared_numbers = [x ** 2 for x in numbers]
     print(squared_numbers)
@@ -94,3 +132,13 @@ if __name__ == '__main__':
     sentence = "hello world"
     capitalized_chars = [char.upper() for char in sentence]
     print(capitalized_chars)
+
+    records = ([1, 2, 3, 4, 5], [6, 7, 8, 9, 10])
+
+    final_list = [list(x)[0] for x in records]
+    print(final_list)
+
+    # Create an instance of School
+    school = School("Our School", "Mr. Smith", ["Alice", "Bob"])
+    # Conduct a class
+    school.conduct_class("Math")
