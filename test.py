@@ -71,22 +71,6 @@ def test_parameters(*args, **kwargs):
         print(f"{key}: {value}")
 
 
-def add(a, b):
-    return a + b
-
-
-class MyTest(unittest.TestCase):
-    class TestAddFunction(unittest.TestCase):
-        def test_add_positive_numbers(self):
-            self.assertEqual(add(2, 3), 5)  # Test add function with positive numbers
-
-        def test_add_negative_numbers(self):
-            self.assertEqual(add(-2, -3), -5)  # Test add function with negative numbers
-
-        def test_add_mixed_numbers(self):
-            self.assertEqual(add(2, -3), -1)  # Test add function with mixed positive and negative numbers
-
-
 def draw_plot():
     # Generate random data using NumPy
     np.random.seed(0)
@@ -251,19 +235,68 @@ def forecast_weather():
     print(next_year_data)
 
 
-def make_tests():
-    forecast_weather()
+from selenium import webdriver
 
-    # draw_plot()
-    # # Create a test suite
-    # test_suite = unittest.TestLoader().loadTestsFromTestCase(MyTest)
-    # # Run the test suite
-    # test_result = unittest.TextTestRunner().run(test_suite)
-    # # Check if the test was successful
-    # if test_result.wasSuccessful():
-    #     print("Tests passed successfully!")
-    # else:
-    #     print("Tests failed!")
+
+def add(a, b):
+    return a + b
+
+
+class TestAdd(unittest.TestCase):
+    def test_add_positive_numbers(self):
+        self.assertEqual(add(2, 3), 5)  # Test add function with positive numbers
+
+    def test_add_negative_numbers(self):
+        self.assertEqual(add(-2, -3), -5)  # Test add function with negative numbers
+
+    def test_add_mixed_numbers(self):
+        self.assertEqual(add(2, -3), -1)  # Test add function with mixed positive and negative numbers
+
+
+class TestWebApplication(unittest.TestCase):
+    def setUp(self):
+        # Create an instance of the Chrome WebDriver
+        self.driver = webdriver.Chrome()
+        self.driver.maximize_window()  # Maximize the browser window
+
+    def test_if_has_link(self):
+        # Open the web application
+        self.driver.get("http://www.example.com")
+
+        # Verify that the title of the page is "Example Domain"
+        self.assertEqual(self.driver.title, "Example Domain", "Page title doesn't match expected")
+
+        # Find all elements on the page
+        elements = self.driver.find_elements("xpath", "//a")
+
+        # Check if any element has an href attribute and print them
+        href_links = [element.get_attribute("href") for element in elements if element.get_attribute("href")]
+        if href_links:
+            print("Found the following href links:")
+            for href_link in href_links:
+                print(href_link)
+                if "iana.org" in href_link:
+                    break
+            else:
+                self.fail("No href links containing 'iana.org' found on the page.")
+        else:
+            self.fail("No href links found on the page.")
+
+    def tearDown(self):
+        # Close the browser window
+        self.driver.quit()
+
+
+def make_tests():
+    # Create a test suite
+    test_suite = unittest.TestLoader().loadTestsFromTestCase(TestWebApplication)
+    # Run the test suite
+    test_result = unittest.TextTestRunner().run(test_suite)
+    # Check if the test was successful
+    if test_result.wasSuccessful():
+        print("Tests passed successfully!")
+    else:
+        print("Tests failed!")
 
     # test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
 
