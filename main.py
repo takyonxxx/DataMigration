@@ -6,6 +6,7 @@ import psycopg2
 from urllib3.exceptions import NotOpenSSLWarning
 
 from db_connector import PostgresSQLCon
+from test import make_tests
 
 warnings.filterwarnings("ignore", category=NotOpenSSLWarning)
 
@@ -75,24 +76,25 @@ def signal_handler(sig, frame):
 
 
 if __name__ == '__main__':
+    make_tests()
 
-    test_thread = TestDBConnectionThread(config_from_data)
-    test_thread.start()
-    test_thread.join(timeout=3)  # Wait for the thread to finish or timeout after 3 seconds
-
-    if test_thread.is_alive():
-        print("Connection test timed out.")
-    else:
-        if test_thread.connection_successful:
-            print("Connection successful!")
-            db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
-            db_adaptor.migrate_tables()
-            if db_adaptor.is_connected_from():
-                db_adaptor.disconnect_from()
-            if db_adaptor.is_connected_to():
-                db_adaptor.disconnect_to()
-        else:
-            print("Connection failed.")
+    # test_thread = TestDBConnectionThread(config_from_data)
+    # test_thread.start()
+    # test_thread.join(timeout=3)  # Wait for the thread to finish or timeout after 3 seconds
+    #
+    # if test_thread.is_alive():
+    #     print("Connection test timed out.")
+    # else:
+    #     if test_thread.connection_successful:
+    #         print("Connection successful!")
+    #         db_adaptor = PostgresSQLCon(config_from_data, config_to_data)
+    #         db_adaptor.migrate_tables()
+    #         if db_adaptor.is_connected_from():
+    #             db_adaptor.disconnect_from()
+    #         if db_adaptor.is_connected_to():
+    #             db_adaptor.disconnect_to()
+    #     else:
+    #         print("Connection failed.")
 
     # print("Press Ctrl+C to exit.")
     # # SIGINT (Ctrl+C) sinyalini işleme bağlama
