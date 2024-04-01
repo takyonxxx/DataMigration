@@ -1,3 +1,4 @@
+import hashlib
 import multiprocessing.pool
 import functools
 import threading
@@ -165,6 +166,27 @@ def make_tests():
         print("Retrieved data:", retrieved_data)
     else:
         print("Data not found.")
+
+    string_to_hash = "Hello, World!"
+    hash_object = hashlib.sha256(string_to_hash.encode())
+    hash_value = hash_object.hexdigest()
+    print(hash_value)
+
+    if hashlib.sha256(string_to_hash.encode()).hexdigest() == hash_value:
+        print("Veri doğrulandı.")
+    else:
+        print("Veri doğrulanamadı.")
+
+    string_to_hash = "Hello, World!"
+    hash_object = hashlib.md5(string_to_hash.encode())
+    hash_value = hash_object.hexdigest()
+    print(hash_value)
+
+    # Veriyi doğrulama
+    if hashlib.md5(string_to_hash.encode()).hexdigest() == hash_value:
+        print("Veri doğrulandı.")
+    else:
+        print("Veri doğrulanamadı.")
 
     # test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
     #
