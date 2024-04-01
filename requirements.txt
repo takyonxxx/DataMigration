@@ -3,10 +3,11 @@ requests
 pandas
 matplotlib
 numpy
-# sklearn deprecated
 scikit-learn
 selenium
 scapy
 nltk
 spacy
 tensorflow
+pytest
+transformers

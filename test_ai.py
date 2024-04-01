@@ -2,8 +2,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 import calendar
+
+import requests
 from nltk.tokenize import word_tokenize
 import spacy
+from sklearn.linear_model import LinearRegression
 from tensorflow.keras.preprocessing.text import Tokenizer
 from transformers import BertTokenizer
 

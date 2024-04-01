@@ -136,104 +136,134 @@ class TestDBConnectionThread(threading.Thread):
 def make_tests():
     # sniff(filter="ip", prn=packet_callback)
 
-    test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
+    print(hash(42))  # Output: 42
+    print(hash("hello"))  # Output: -5559640482080474828
+    print(hash((1, 2, 3)))  # Output: 2528502973977326415
 
-    numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 6, 1, 2, 3, 4, 5, 11]
-    target = 6
-    result = binary_search(numbers, target)
+    # Lists are not hashable
+    try:
+        print(hash([1, 2, 3]))
+    except TypeError as e:
+        print(e)  # Output: unhashable type: 'list'
 
-    if result != -1:
-        print(f"Element {target} is present at index {result}.")
+    # Creating a dictionary to store data
+    data_dict = {}
+
+    # Sample data
+    data = ["apple", "banana", "cherry", "date"]
+
+    # Storing data using hashed keys
+    for item in data:
+        hashed_key = hash(item)
+        data_dict[hashed_key] = item
+
+    # Retrieving data using hashed keys
+    key_to_retrieve = hash("apple")
+    retrieved_data = data_dict.get(key_to_retrieve)
+
+    if retrieved_data is not None:
+        print("Retrieved data:", retrieved_data)
     else:
-        print(f"Element {target} is not present in the array.")
+        print("Data not found.")
 
-    arr = [1, 2, 'apple', 'banana', 'cherry', 'date', 'fig', 'grape', 'kiwi', 3, 4]
-    target = 'cherry'
-    result = binary_search(arr, target)
-
-    if result != -1:
-        print(f"String '{target}' is present at index {result}.")
-    else:
-        print(f"String '{target}' is not present in the array.")
-
-    print(numbers)
-    # numbers = set(sorted(numbers))
+    # test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
+    #
+    # numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 6, 1, 2, 3, 4, 5, 11]
+    # target = 6
+    # result = binary_search(numbers, target)
+    #
+    # if result != -1:
+    #     print(f"Element {target} is present at index {result}.")
+    # else:
+    #     print(f"Element {target} is not present in the array.")
+    #
+    # arr = [1, 2, 'apple', 'banana', 'cherry', 'date', 'fig', 'grape', 'kiwi', 3, 4]
+    # target = 'cherry'
+    # result = binary_search(arr, target)
+    #
+    # if result != -1:
+    #     print(f"String '{target}' is present at index {result}.")
+    # else:
+    #     print(f"String '{target}' is not present in the array.")
+    #
     # print(numbers)
-
-    list1 = [1, 2, 3, 4, 5]
-    list2 = [4, 5, 6, 7, 8]
-    # Convert lists to sets and find the intersection
-    intersection_set = set(list1).intersection(set(list2))
-    intersection_list = list(set(list1) & set(list2))
-    print(intersection_set)
-    print(intersection_list)
-    union_set = set(list1).union(set(list2))
-    union_list = list(set(list1 + list2))
-    print(union_set)
-    print(union_list)
-
-    numbers.remove(3)
-    numbers.sort(reverse=True)
-    numbers[2] = 111
-    print(numbers)
-    numbers.pop(-1)
-    print(numbers)
-
-    my_tuple = (1, 2, 3, 4, 5)
-    sorted_tuple = sorted(my_tuple, reverse=True)
-    my_list = list(my_tuple)
-    my_list[2] = 111
-    my_tuple = tuple(my_list)
-    print(my_tuple)
-    new_tuple = my_tuple[:-1]
-    print(new_tuple)
-
-    my_set = {1, 2, 3, 4, 5}
-    my_set.add(6)
-    my_set.add(6)
-    my_set.add(6)
-    my_set.remove(3)
-    print(my_set)
-    my_set.pop()
-    print(my_set)
-
-    numbers_reversed = numbers[::-1]  # step of -1
-
-    even_numbers_map = list(map(lambda x: x % 2, numbers))
-    filtered_numbers = sorted(filter(lambda x: x % 2 == 0, numbers), reverse=True)
-    even_numbers = [x for x in numbers if x % 2 == 0]
-
-    squared_numbers = list(map(lambda x: x ** 2, numbers))
-    squared_numbers = [x ** 2 for x in numbers]
-    print(squared_numbers)
-
-    # reduced_numbers = reduce(lambda x, y: x * y, numbers)
-    # print(reduced_numbers)
-
-    # fruits = ['apple', 'banana', 'orange']
-    # for index, fruit in enumerate(fruits):
-    #     print(index, fruit)
-
-    matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
-    flattened_matrix = [x for row in matrix for x in row]
-    # print(flattened_matrix)  # Çıktı: [1, 2, 3, 4, 5, 6, 7, 8, 9]
-
-    words = ["apple", "banana", "orange", "kiwi"]
-    word_lengths = [len(word) for word in words]
-
-    sentence = "hello world"
-    capitalized_chars = [char.upper() for char in sentence]
-
-    records = ([1, 2, 3, 4, 5], [6, 7, 8, 9, 10])
-    final_list = [list(x)[0] for x in records]
-    print(final_list)
-
-    # a, b = 0, 1
-    # for i in range(10):
-    #     print(a)  # Print the current Fibonacci number
-    #     a, b = b, a + b
-
-    my_car = Car("SUV", "Gasoline", "Toyota")
-    print("Name:", my_car.get_name())
-    print("Fuel Type:", my_car.get_fuel_type())
-    print("Brand:", my_car.get_brand())
+    # # numbers = set(sorted(numbers))
+    # # print(numbers)
+    #
+    # list1 = [1, 2, 3, 4, 5]
+    # list2 = [4, 5, 6, 7, 8]
+    # # Convert lists to sets and find the intersection
+    # intersection_set = set(list1).intersection(set(list2))
+    # intersection_list = list(set(list1) & set(list2))
+    # print(intersection_set)
+    # print(intersection_list)
+    # union_set = set(list1).union(set(list2))
+    # union_list = list(set(list1 + list2))
+    # print(union_set)
+    # print(union_list)
+    #
+    # numbers.remove(3)
+    # numbers.sort(reverse=True)
+    # numbers[2] = 111
+    # print(numbers)
+    # numbers.pop(-1)
+    # print(numbers)
+    #
+    # my_tuple = (1, 2, 3, 4, 5)
+    # sorted_tuple = sorted(my_tuple, reverse=True)
+    # my_list = list(my_tuple)
+    # my_list[2] = 111
+    # my_tuple = tuple(my_list)
+    # print(my_tuple)
+    # new_tuple = my_tuple[:-1]
+    # print(new_tuple)
+    #
+    # my_set = {1, 2, 3, 4, 5}
+    # my_set.add(6)
+    # my_set.add(6)
+    # my_set.add(6)
+    # my_set.remove(3)
+    # print(my_set)
+    # my_set.pop()
+    # print(my_set)
+    #
+    # numbers_reversed = numbers[::-1]  # step of -1
+    #
+    # even_numbers_map = list(map(lambda x: x % 2, numbers))
+    # filtered_numbers = sorted(filter(lambda x: x % 2 == 0, numbers), reverse=True)
+    # even_numbers = [x for x in numbers if x % 2 == 0]
+    #
+    # squared_numbers = list(map(lambda x: x ** 2, numbers))
+    # squared_numbers = [x ** 2 for x in numbers]
+    # print(squared_numbers)
+    #
+    # # reduced_numbers = reduce(lambda x, y: x * y, numbers)
+    # # print(reduced_numbers)
+    #
+    # # fruits = ['apple', 'banana', 'orange']
+    # # for index, fruit in enumerate(fruits):
+    # #     print(index, fruit)
+    #
+    # matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    # flattened_matrix = [x for row in matrix for x in row]
+    # # print(flattened_matrix)  # Çıktı: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    #
+    # words = ["apple", "banana", "orange", "kiwi"]
+    # word_lengths = [len(word) for word in words]
+    #
+    # sentence = "hello world"
+    # capitalized_chars = [char.upper() for char in sentence]
+    #
+    # records = ([1, 2, 3, 4, 5], [6, 7, 8, 9, 10])
+    # final_list = [list(x)[0] for x in records]
+    # print(final_list)
+    #
+    # # a, b = 0, 1
+    # # for i in range(10):
+    # #     print(a)  # Print the current Fibonacci number
+    # #     a, b = b, a + b
+    #
+    # my_car = Car("SUV", "Gasoline", "Toyota")
+    # print("Name:", my_car.get_name())
+    # print("Fuel Type:", my_car.get_fuel_type())
+    # print("Brand:", my_car.get_brand())

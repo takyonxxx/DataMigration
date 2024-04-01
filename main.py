@@ -4,7 +4,7 @@ import time
 
 from db_connector import PostgresSQLCon
 from unittests import test_unittest
-from utils import TestDBConnectionThread
+from utils import TestDBConnectionThread, make_tests
 
 # old via core db
 config_from_data = {
@@ -42,7 +42,8 @@ def signal_handler(sig, frame):
 
 
 if __name__ == '__main__':
-    test_unittest()
+    # test_unittest()
+    make_tests()
 
     # test_thread = TestDBConnectionThread(config_from_data)
     # test_thread.start()

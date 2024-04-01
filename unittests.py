@@ -10,7 +10,7 @@ class TestWebApplication(unittest.TestCase):
 
     def test_if_has_link(self):
         # Open the web application
-        self.driver.get("http://www.example.com")
+        self.driver.get("https://www.example.com")
 
         # Verify that the title of the page is "Example Domain"
         self.assertEqual(self.driver.title, "Example Domain", "Page title doesn't match expected")
