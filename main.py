@@ -1,4 +1,7 @@
+import signal
 import sys
+import time
+
 from db_connector import PostgresSQLCon
 from test_network import make_tests, TestDBConnectionThread
 
@@ -57,8 +60,8 @@ if __name__ == '__main__':
         else:
             print("Connection failed.")
 
-    # print("Press Ctrl+C to exit.")
-    # # SIGINT (Ctrl+C) sinyalini işleme bağlama
-    # signal.signal(signal.SIGINT, signal_handler)
-    # while True:
-    #     time.sleep(1)
+    print("Press Ctrl+C to exit.")
+    # SIGINT (Ctrl+C) sinyalini işleme bağlama
+    signal.signal(signal.SIGINT, signal_handler)
+    while True:
+        time.sleep(1)
