@@ -134,59 +134,116 @@ class TestDBConnectionThread(threading.Thread):
             print(str(e))
 
 
+def solution1(S):
+    # Her yöndeki okların oluşumlarını saymak için bir sözlük oluştur
+    counts = {'^': 0, 'v': 0, '<': 0, '>': 0}
+    for arrow in S:
+        # Okun yöne göre sayısını artır
+        counts[arrow] += 1
+    # En fazla tekrar eden ok sayısını bul
+    max_count = max(counts.values())
+    # Tüm okların aynı yöne bakması için döndürülmesi gereken ok sayısını hesapla
+    arrows_to_rotate = len(S) - max_count
+    # Döndürülmesi gereken ok sayısını döndür
+    return arrows_to_rotate
+
+
+def solution2(A):
+    A_str = str(A)  # Sayıyı stringe dönüştür, böylece rakamlarına erişebiliriz
+    front_ptr = 0  # Başlangıçta sayının başındaki rakamın konumunu belirle
+    back_ptr = len(A_str) - 1  # Başlangıçta sayının sonundaki rakamın konumunu belirle
+    shuffled_digits = []  # Karıştırılmış rakamları saklamak için boş bir liste oluştur
+    # İlk rakamı al ve listenin sonuna ekle
+    # Ardından, sondaki rakamı baştaki rakamın hemen önüne ekle
+    # Bu işlemi baş ve son rakamlar birbirine eşitlenene kadar tekrarla
+    while front_ptr <= back_ptr:
+        shuffled_digits.append(A_str[front_ptr])  # Baş rakamı ekle
+        if front_ptr != back_ptr:  # Baş ve son rakamlar birbirine eşitse, son rakamı ekleme
+            shuffled_digits.append(A_str[back_ptr])  # Son rakamı ekle
+        front_ptr += 1  # İlerleyen pozisyonu güncelle
+        back_ptr -= 1  # Geriye doğru pozisyonu güncelle
+    shuffled_number = ''.join(shuffled_digits)  # Karıştırılmış rakamları birleştir ve string olarak al
+    return int(shuffled_number)  # Karıştırılmış sayıyı tam sayıya dönüştürerek döndür
+
+
+def solution4(A):
+    A.sort()  # Diziyi artan sırada sırala
+    n = len(A)  # Dizinin uzunluğunu al
+    max_count = 0  # En fazla tamsayı sayısını saklayacak değişkeni başlat
+    # İlk tamsayıyı seç ve ardından gelen tüm tamsayılarla karşılaştır
+    for i in range(n):
+        # İkinci tamsayıyı seç ve birinci tamsayıdan farkını hesapla
+        for j in range(i + 1, n):
+            diff = A[j] - A[i]  # İki tamsayı arasındaki farkı hesapla
+            count = 2  # En az iki tamsayı seçilecek (i ve j)
+            last_element = A[j]  # Son seçilen tamsayıyı sakla
+            # Ardışık tamsayıları kontrol et ve farklarını kontrol et
+            for k in range(j + 1, n):
+                if A[k] - last_element == diff:  # Ardışık tamsayılar arasındaki fark kontrol edilir
+                    count += 1  # Eğer fark eşitse, count değeri artırılır
+                    last_element = A[k]  # Son seçilen tamsayıyı güncelle
+            max_count = max(max_count, count)  # En fazla tamsayı sayısını güncelle
+    return max_count  # En fazla tamsayı sayısını döndür
+
+
 def make_tests():
+    S = "v>>>vv"
+    print(solution1(S)) # Çıktı 3 olmalı
+    print(solution2(123456))  # Çıktı: 162534
+    print(solution4([4, 7, 1, 5, 3]))  # Çıktı: 4
+
     # sniff(filter="ip", prn=packet_callback)
 
-    print(hash(42))  # Output: 42
-    print(hash("hello"))  # Output: -5559640482080474828
-    print(hash((1, 2, 3)))  # Output: 2528502973977326415
-
-    # Lists are not hashable
-    try:
-        print(hash([1, 2, 3]))
-    except TypeError as e:
-        print(e)  # Output: unhashable type: 'list'
-
-    # Creating a dictionary to store data
-    data_dict = {}
-
-    # Sample data
-    data = ["apple", "banana", "cherry", "date"]
-
-    # Storing data using hashed keys
-    for item in data:
-        hashed_key = hash(item)
-        data_dict[hashed_key] = item
-
-    # Retrieving data using hashed keys
-    key_to_retrieve = hash("apple")
-    retrieved_data = data_dict.get(key_to_retrieve)
-
-    if retrieved_data is not None:
-        print("Retrieved data:", retrieved_data)
-    else:
-        print("Data not found.")
-
-    string_to_hash = "Hello, World!"
-    hash_object = hashlib.sha256(string_to_hash.encode())
-    hash_value = hash_object.hexdigest()
-    print(hash_value)
-
-    if hashlib.sha256(string_to_hash.encode()).hexdigest() == hash_value:
-        print("Veri doğrulandı.")
-    else:
-        print("Veri doğrulanamadı.")
-
-    string_to_hash = "Hello, World!"
-    hash_object = hashlib.md5(string_to_hash.encode())
-    hash_value = hash_object.hexdigest()
-    print(hash_value)
-
-    # Veriyi doğrulama
-    if hashlib.md5(string_to_hash.encode()).hexdigest() == hash_value:
-        print("Veri doğrulandı.")
-    else:
-        print("Veri doğrulanamadı.")
+    # print(hash(42))  # Output: 42
+    # print(hash("hello"))  # Output: -5559640482080474828
+    # print(hash((1, 2, 3)))  # Output: 2528502973977326415
+    #
+    # # Lists are not hashable
+    # try:
+    #     print(hash([1, 2, 3]))
+    # except TypeError as e:
+    #     print(e)  # Output: unhashable type: 'list'
+    #
+    # # Creating a dictionary to store data
+    # data_dict = {}
+    #
+    # # Sample data
+    # data = ["apple", "banana", "cherry", "date"]
+    #
+    # # Storing data using hashed keys
+    # for item in data:
+    #     hashed_key = hash(item)
+    #     data_dict[hashed_key] = item
+    #
+    # # Retrieving data using hashed keys
+    # key_to_retrieve = hash("apple")
+    # retrieved_data = data_dict.get(key_to_retrieve)
+    #
+    # if retrieved_data is not None:
+    #     print("Retrieved data:", retrieved_data)
+    # else:
+    #     print("Data not found.")
+    #
+    # string_to_hash = "Hello, World!"
+    # hash_object = hashlib.sha256(string_to_hash.encode())
+    # hash_value = hash_object.hexdigest()
+    # print(hash_value)
+    #
+    # if hashlib.sha256(string_to_hash.encode()).hexdigest() == hash_value:
+    #     print("Veri doğrulandı.")
+    # else:
+    #     print("Veri doğrulanamadı.")
+    #
+    # string_to_hash = "Hello, World!"
+    # hash_object = hashlib.md5(string_to_hash.encode())
+    # hash_value = hash_object.hexdigest()
+    # print(hash_value)
+    #
+    # # Veriyi doğrulama
+    # if hashlib.md5(string_to_hash.encode()).hexdigest() == hash_value:
+    #     print("Veri doğrulandı.")
+    # else:
+    #     print("Veri doğrulanamadı.")
 
     # test_parameters(1, 2, "turkay", name="John", age=30, city="New York")
     #
