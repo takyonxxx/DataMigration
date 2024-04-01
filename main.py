@@ -1,14 +1,6 @@
 import sys
-import threading
-import warnings
-
-import psycopg2
-from urllib3.exceptions import NotOpenSSLWarning
-
 from db_connector import PostgresSQLCon
-from test import make_tests
-
-warnings.filterwarnings("ignore", category=NotOpenSSLWarning)
+from test_network import make_tests, TestDBConnectionThread
 
 # old via core db
 config_from_data = {
@@ -40,43 +32,12 @@ config_to_data = {
 }
 
 
-# db_thread = threading.Thread(target=test_db_connection, args=(config_from_data,))
-# db_thread.start()
-class TestDBConnectionThread(threading.Thread):
-    def __init__(self, config):
-        super().__init__()
-        self.config = config
-        self.connection_successful = False
-        self._stop_event = threading.Event()
-
-    def stop(self):
-        self._stop_event.set()
-
-    def run(self):
-        try:
-            # Attempt to establish a connection to the old database
-            with psycopg2.connect(dbname=self.config.get("db_name", ""),
-                                  user=self.config.get("username", ""),
-                                  password=self.config.get("password", ""),
-                                  host=self.config.get("uri", ""),
-                                  port=self.config.get("port", 5432),
-                                  connect_timeout=3) as conn:
-                # Check if the connection is successful
-                if conn:
-                    print(
-                        f'Connected to: {self.config.get("uri", "")}:{self.config.get("port", 5432)}/{self.config.get("db_name", "")}/{self.config.get("db_schema", "")}')
-                    self.connection_successful = True
-        except Exception as e:
-            print(str(e))
-
-
 def signal_handler(sig, frame):
     print(f"Received signal {sig}. Exiting...")
     sys.exit(0)
 
 
 if __name__ == '__main__':
-    # make_tests()
 
     test_thread = TestDBConnectionThread(config_from_data)
     test_thread.start()

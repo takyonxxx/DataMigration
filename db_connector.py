@@ -8,7 +8,7 @@ import psycopg2
 import psycopg2.extras
 import requests
 from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
-from test import timeout
+from utils import timeout
 
 logger = logging.getLogger(__name__)
 

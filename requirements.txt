@@ -6,3 +6,7 @@ numpy
 # sklearn deprecated
 scikit-learn
 selenium
+scapy
+nltk
+spacy
+tensorflow
