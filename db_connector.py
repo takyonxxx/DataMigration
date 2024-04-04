@@ -8,6 +8,7 @@ import psycopg2
 import psycopg2.extras
 import requests
 from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
+from tables_source import via_process, verificationType, tbl_consent_type_choices
 from utils import timeout
 
 logger = logging.getLogger(__name__)
@@ -156,50 +157,82 @@ class PostgresSQLCon(DBConnector):
                 target_table_desc = '{}.{}'.format(self.to_db_schema, target_table_name)
 
                 column_map = None
+                _ids = []
                 if table == 'via_process':
                     column_map = via_process_map
                 elif table == 'via_process_detail':
                     column_map = via_process_detail_map
-                elif table == 'via_transaction':
-                    column_map = via_transaction_map
-                elif table == 'base_document':
-                    column_map = base_document_map
+                # elif table == 'via_transaction':
+                #     column_map = via_transaction_map
+                # elif table == 'base_document':
+                #     column_map = base_document_map
+
                 if column_map is None:
                     continue
 
-                # Construct the column list for the SELECT query
-                column_list = []
-                print(table, "\n======================================================")
-                for source_column, target_column in column_map.items():
-                    print(source_column, " -", target_column)
-                    # Handle renamed keys for created_date and updated_date
-                    if source_column == 'operation_date_created':
-                        column_list.append(f"operation_date AS {target_column}")
-                    elif source_column == 'operation_date_updated':
-                        column_list.append(f"operation_date AS {target_column}")
-                    else:
-                        # Check if the source column exists
-                        with self.from_conn.cursor() as cursor:
-                            cursor.execute(f"SELECT column_name FROM information_schema.columns "
-                                           f"WHERE table_schema = '{self.from_db_schema}' "
-                                           f"AND table_name = '{table}' "
-                                           f"AND column_name = '{source_column}'")
-                            if cursor.fetchone() is None:
-                                print(f"Column '{source_column}' not found in source table '{table}'.")
-                                continue
-                        column_list.append(f"{source_column} AS {target_column}")
+                _all_db_values = []
+                with self.from_conn.cursor() as cursor:
+                    cursor.execute(f"SELECT * FROM {source_table_desc}")
+                    rows = cursor.fetchall()
+                    for row in rows:
+                        row_json = {}
+                        for idx, value in enumerate(row):
+                            column_name = cursor.description[idx][0]
+                            if column_name in column_map:
+                                if table == 'via_process':
+                                    row_json['form_id'] = 1
+                                    if column_name == "verification_type":
+                                        verification_type_value = None
+                                        for verification_type_title, verification_type_info in verificationType.items():
+                                            if verification_type_info["title"] == value:
+                                                verification_type_value = verification_type_info["id"]
+                                                break
+                                        if not verification_type_value:
+                                            verification_type_value = 10
+                                        row_json['source_id'] = verification_type_value
+                                    else:
+                                        row_json[column_map[column_name]] = value
+                                elif table == 'via_process_detail':
+                                    if column_name == "operation_status":
+                                        operation_status = False
+                                        if value == 'ONAY':
+                                            operation_status = True
+                                        row_json['operation_status'] = operation_status
+                                    elif column_name == "type":
+                                        for operation_type_title, operation_type_info in tbl_consent_type_choices.items():
+                                            if operation_type_info["title"] == value:
+                                                operation_type = operation_type_info["id"]
+                                                row_json['type_id'] = operation_type
+                                                break
+                                            else:
+                                                row_json['type_id'] = 7
+                                    elif column_name == "operation_date":
+                                        row_json['creation_date'] = value
+                                        row_json['updated_date'] = value
+                                    else:
+                                        row_json[column_map[column_name]] = value
 
-                # Construct the SQL query to copy data
-                sql_query = f"INSERT INTO {target_table_desc} SELECT {', '.join(column_list)} FROM {source_table_desc}"
-                print("")
-                print(sql_query)
-                print("")
-            #     # Execute the SQL query
-            #     with self.from_conn.cursor() as cursor:
-            #         cursor.execute(sql_query)
-            #
-            # # Commit the transaction
-            # self.to_conn.commit()
+                            properties_json = json.dumps({})
+                            row_json["properties"] = properties_json
+                            _all_db_values.append(row_json)
+
+                # Prepare the insert query with placeholders
+                columns = ', '.join(_all_db_values[0].keys())
+                placeholders = ', '.join(['%s'] * len(_all_db_values[0]))
+                insert_query = f"INSERT INTO {target_table_desc} ({columns}) VALUES ({placeholders})"
+
+                # Flatten data into tuples
+                values = [[row.get(column, None) for column in _all_db_values[0].keys()] for row in _all_db_values]
+
+                # Execute the insert query with the data
+                with self.to_conn.cursor() as cursor:
+                    try:
+                        cursor.executemany(insert_query, values)
+                        self.to_conn.commit()  # Commit the transaction
+                        print(f"Inserted {len(values)} rows into {target_table_desc}")
+                    except psycopg2.Error as e:
+                        self.to_conn.rollback()  # Rollback in case of error
+                        print(f"Error inserting into {target_table_desc}: {e}")
 
         except Exception as err:
             print("Error during migration: {}".format(err))
@@ -215,19 +248,19 @@ class PostgresSQLCon(DBConnector):
             source_table_desc = '{}.{}'.format(self.from_db_schema, source_table_name)
             # Query to select the iys_code column and base_doc_id, and group by iys_code
             select_query = f"""
-                SELECT JSON_BUILD_OBJECT(
-                    'iys_code', iys_code,
-                    'documents', JSON_AGG(
-                        JSON_BUILD_OBJECT(
-                            'base_doc_id', base_doc_id,
-                            'base_doc_link', base_doc_link,
-                            'created_date', creation_date
+                    SELECT JSON_BUILD_OBJECT(
+                        'iys_code', iys_code,
+                        'documents', JSON_AGG(
+                            JSON_BUILD_OBJECT(
+                                'base_doc_id', base_doc_id,
+                                'base_doc_link', base_doc_link,
+                                'created_date', creation_date
+                            )
                         )
-                    )
-                ) AS result
-                FROM {source_table_desc}
-                GROUP BY iys_code
-            """
+                    ) AS result
+                    FROM {source_table_desc}
+                    GROUP BY iys_code
+                """
 
             with self.from_conn.cursor() as cursor:
                 cursor.execute(select_query)
@@ -238,16 +271,16 @@ class PostgresSQLCon(DBConnector):
                 final_list = json.loads(final_list)
                 print(type(final_list))
 
-                url = f"http://127.0.0.1:8000/api/create_form_by_iys_code/"
-                response = requests.post(url, json=final_list)
-
-                if response.status_code != 201:
-                    # Handle error response
-                    print('Files not transferred.')
-                    print(response.text)
-                else:
-                    # Handle successful response
-                    print('Files transferred successfully.')
+                # url = f"http://127.0.0.1:8000/api/create_form_by_iys_code/"
+                # response = requests.post(url, json=final_list)
+                #
+                # if response.status_code != 201:
+                #     # Handle error response
+                #     print('Files not transferred.')
+                #     print(response.text)
+                # else:
+                #     # Handle successful response
+                #     print('Files transferred successfully.')
 
         except Exception as err:
             print("Error during transfer_files: {}".format(err))
@@ -304,6 +337,6 @@ class PostgresSQLCon(DBConnector):
             self.connect_from()
 
         if self.from_conn and self.to_conn:
-            self.transfer_files_async()
-            # self.migrate_async()
+            # self.transfer_files_async()
+            self.migrate_async()
             # self.update_form_ids_async()
