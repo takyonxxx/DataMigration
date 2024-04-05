@@ -1,13 +1,17 @@
 import concurrent
 import concurrent.futures
+import io
 import json
 import logging
 from abc import abstractmethod, ABCMeta
 from concurrent.futures import as_completed
 import psycopg2
 import psycopg2.extras
+from psycopg2.extras import execute_values
 import requests
-from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map
+from datetime import datetime
+from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, base_document_map, \
+    via_process_request_status_map, tbl_stage, tbl_status, form_ids
 from tables_source import via_process, verificationType, tbl_consent_type_choices
 from utils import timeout
 
@@ -155,6 +159,8 @@ class PostgresSQLCon(DBConnector):
                 source_table_desc = '{}.{}'.format(self.from_db_schema, table)
                 target_table_name = migration_map[table]
                 target_table_desc = '{}.{}'.format(self.to_db_schema, target_table_name)
+                via_process_table = '{}.{}'.format(self.from_db_schema, 'via_process')
+                via_process_detail_table = '{}.{}'.format(self.from_db_schema, 'via_process_detail')
 
                 column_map = None
                 _ids = []
@@ -162,26 +168,64 @@ class PostgresSQLCon(DBConnector):
                     column_map = via_process_map
                 elif table == 'via_process_detail':
                     column_map = via_process_detail_map
-                # elif table == 'via_transaction':
-                #     column_map = via_transaction_map
-                # elif table == 'base_document':
-                #     column_map = base_document_map
+                elif table == 'via_transaction':
+                    column_map = via_transaction_map
 
                 if column_map is None:
                     continue
 
                 _all_db_values = []
                 with self.from_conn.cursor() as cursor:
-                    cursor.execute(f"SELECT * FROM {source_table_desc}")
+
+                    if table == 'via_process_detail':
+                        cursor.execute(f"""
+                            SELECT 
+                                vpd.*,  -- All fields from via_process_detail_table
+                                vp.*    -- All fields from via_process_table
+                            FROM {via_process_detail_table} vpd
+                            JOIN {via_process_table} vp ON vpd.via_process_id = vp.id
+                        """)
+
+                    else:
+                        cursor.execute(f"SELECT * FROM {source_table_desc}")
+
                     rows = cursor.fetchall()
+
+                    print(f"Calculating values of {table} length : ", len(rows))
+                    column_names = [desc[0] for desc in cursor.description]
+
+                    if table == 'via_transaction':
+                        via_process_ids = {}
+                        via_process_request_ids = set()
+                        # Collect unique via_process_request_ids
+                        for row in rows:
+                            if 'via_process_request_id' in column_map:
+                                via_process_request_ids.add(row[column_names.index('via_process_request_id')])
+                        # Fetch via_process_id values in bulk
+                        with self.from_conn.cursor() as sub_cursor:
+                            sub_cursor.execute(f"SELECT request_id, id FROM {via_process_table} WHERE request_id IN %s",
+                                               (tuple(via_process_request_ids),))
+                            for request_id, via_process_id in sub_cursor:
+                                via_process_ids[request_id] = via_process_id
+
                     for row in rows:
                         row_json = {}
-                        for idx, value in enumerate(row):
-                            column_name = cursor.description[idx][0]
+                        properties_json = {}
+                        for column_name, value in zip(column_names, row):
                             if column_name in column_map:
                                 if table == 'via_process':
-                                    row_json['form_id'] = 1
-                                    if column_name == "verification_type":
+                                    if column_name == "iys_code":
+                                        if value:
+                                            row_json['iys_code'] = str(value)
+                                            for form_id in form_ids:
+                                                if form_id["iys_code"] == str(value):
+                                                    row_json['form_id'] = str(form_id["id"])
+                                                    break
+                                        else:
+                                            row_json['form_id'] = ""
+                                            row_json['iys_code'] = ""
+
+                                    elif column_name == "verification_type":
                                         verification_type_value = None
                                         for verification_type_title, verification_type_info in verificationType.items():
                                             if verification_type_info["title"] == value:
@@ -195,10 +239,12 @@ class PostgresSQLCon(DBConnector):
                                 elif table == 'via_process_detail':
                                     if column_name == "operation_status":
                                         operation_status = False
+                                        properties_json["status"] = value
                                         if value == 'ONAY':
                                             operation_status = True
                                         row_json['operation_status'] = operation_status
                                     elif column_name == "type":
+                                        properties_json["type"] = value
                                         for operation_type_title, operation_type_info in tbl_consent_type_choices.items():
                                             if operation_type_info["title"] == value:
                                                 operation_type = operation_type_info["id"]
@@ -209,30 +255,87 @@ class PostgresSQLCon(DBConnector):
                                     elif column_name == "operation_date":
                                         row_json['creation_date'] = value
                                         row_json['updated_date'] = value
+                                    elif column_name == "title":
+                                        properties_json["title"] = value
+                                    elif column_name == "user_id":
+                                        properties_json["userId"] = value
+                                    elif column_name == "user_ip":
+                                        properties_json["userIp"] = value
+                                    elif column_name == "user_id":
+                                        properties_json["userId"] = value
+                                    elif column_name == "user_type":
+                                        properties_json["userType"] = value
+                                    elif column_name == "short_url":
+                                        properties_json["shortUrl"] = value
+                                    elif column_name == "recipient":
+                                        properties_json["recipient"] = value
+                                    elif column_name == "request_id":
+                                        properties_json["requestId"] = value
+                                    elif column_name == "brand_codes":
+                                        properties_json["brandCodes"] = value
+                                    elif column_name == "base_doc_link":
+                                        properties_json["documentLink"] = value
+                                    elif column_name == "base_doc_id":
+                                        properties_json["documentId"] = value
+                                    elif column_name == "base_doc_id":
+                                        properties_json["documentId"] = value
+                                    elif column_name == "approval_url":
+                                        properties_json["approvalUrl"] = value
+                                    elif column_name == "approving_user_ip":
+                                        properties_json["approvingIp"] = value
+                                    elif column_name == "consent_date":
+                                        if value:
+                                            properties_json["consentDate"] = str(value)
+                                        else:
+                                            properties_json["consentDate"] = None
+                                    elif column_name == "otp_code_retry_count":
+                                        properties_json["otpRetryCount"] = value
+                                    elif column_name == "otp_code_request_time":
+                                        if value:
+                                            properties_json["otpCodeRequestTime"] = str(value)
+                                        else:
+                                            properties_json["otpCodeRequestTime"] = None
+                                    elif column_name == "recipient_name":
+                                        properties_json["recipientName"] = value
+                                    elif column_name == "recipient_type":
+                                        properties_json["recipientType"] = value
+                                    elif column_name == "recipient_type":
+                                        properties_json["recipientType"] = value
+                                    elif column_name == "service_provider_short_name":
+                                        properties_json["serviceProviderShortName"] = value
+                                    else:
+                                        row_json[column_map[column_name]] = value
+                                elif table == 'via_transaction':
+                                    if column_name == "transaction_type":
+                                        if value == 0:
+                                            transaction_type = "TOP_UP"
+                                        else:
+                                            transaction_type = "EXPENDITURE"
+                                        row_json['transaction_type'] = transaction_type
+                                    elif column_name == 'via_process_request_id':
+                                        row_json['request_id'] = via_process_ids.get(value, 1)
                                     else:
                                         row_json[column_map[column_name]] = value
 
-                            properties_json = json.dumps({})
+                        if table == 'via_process_detail':
+                            properties_json = json.dumps(properties_json)
                             row_json["properties"] = properties_json
-                            _all_db_values.append(row_json)
 
-                # Prepare the insert query with placeholders
-                columns = ', '.join(_all_db_values[0].keys())
-                placeholders = ', '.join(['%s'] * len(_all_db_values[0]))
-                insert_query = f"INSERT INTO {target_table_desc} ({columns}) VALUES ({placeholders})"
+                        _all_db_values.append(row_json)
 
-                # Flatten data into tuples
-                values = [[row.get(column, None) for column in _all_db_values[0].keys()] for row in _all_db_values]
-
-                # Execute the insert query with the data
-                with self.to_conn.cursor() as cursor:
-                    try:
-                        cursor.executemany(insert_query, values)
-                        self.to_conn.commit()  # Commit the transaction
-                        print(f"Inserted {len(values)} rows into {target_table_desc}")
-                    except psycopg2.Error as e:
-                        self.to_conn.rollback()  # Rollback in case of error
-                        print(f"Error inserting into {target_table_desc}: {e}")
+                # print(f"inserting values of {table} length : ", len(_all_db_values))
+                # data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values]
+                # columns = ', '.join(_all_db_values[0].keys())
+                # insert_query = f"INSERT INTO {target_table_desc} ({columns}) VALUES %s ON CONFLICT (id) DO NOTHING"
+                #
+                # with self.to_conn.cursor() as cursor:
+                #     try:
+                #         execute_values(cursor, insert_query, data, page_size=1000)  # Adjust page_size as needed
+                #         self.to_conn.commit()  # Commit the transaction
+                #         print(f"Inserted {len(data)} rows into {target_table_desc}")
+                #     except psycopg2.Error as e:
+                #         self.to_conn.rollback()  # Rollback in case of error
+                #         print(f"Error inserting into {target_table_desc}: {e}")
 
         except Exception as err:
             print("Error during migration: {}".format(err))
@@ -240,10 +343,70 @@ class PostgresSQLCon(DBConnector):
 
         print("Migration completed.")
 
+    def create_history(self):
+        via_process_table = '{}.{}'.format(self.from_db_schema, 'via_process')
+        via_process_detail_table = '{}.{}'.format(self.from_db_schema, 'via_process_detail')
+        tbl_request_history_table = '{}.{}'.format(self.to_db_schema, 'tbl_request_history')
+        with self.from_conn.cursor() as cursor:
+            cursor.execute(f"""
+                SELECT 
+                    vp.id as via_process_id,
+                    vpd.id as detail_id,
+                    vpd.operation_date as creation_date,
+                    vp.request_status
+                FROM {via_process_detail_table} vpd
+                JOIN {via_process_table} vp ON vpd.via_process_id = vp.id
+            """)
+            rows = cursor.fetchall()
+            column_names = [desc[0] for desc in cursor.description]
+            _all_db_values = []
+
+            for row in rows:
+                row_json = {}
+                for column_name, value in zip(column_names, row):
+                    if column_name == 'detail_id':
+                        row_json["request_detail_id"] = value
+                    elif column_name == 'creation_date':
+                        row_json["creation_date"] = datetime.strftime(value, '%Y-%m-%dT%H:%M:%S.%fZ')
+                    elif column_name == 'request_status':
+                        for request_status, request_status_info in via_process_request_status_map.items():
+                            if request_status == value:
+                                for stage in tbl_stage:
+                                    if stage['title'] == request_status_info['tbl_stage']:
+                                        row_json["stage_id"] = stage['id']
+                                for status in tbl_status:
+                                    if status['title'] == request_status_info['tbl_status']:
+                                        row_json["status_id"] = status['id']
+                        if "stage_id" not in row_json:
+                            row_json["stage_id"] = 20
+                        if "status_id" not in row_json:
+                            row_json["status_id"] = 20
+
+                _all_db_values.append(row_json)
+
+        print(f"inserting history values of {tbl_request_history_table} length : ", len(_all_db_values))
+
+        # Prepare data for insertion
+        data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values]
+
+        # Prepare the INSERT statement
+        columns = ', '.join(_all_db_values[0].keys())
+        insert_query = f"INSERT INTO {tbl_request_history_table} ({columns}) VALUES %s ON CONFLICT (id) DO NOTHING"
+
+        # Execute the INSERT statement with execute_values()
+        with self.to_conn.cursor() as cursor:
+            try:
+                execute_values(cursor, insert_query, data, page_size=1000)  # Adjust page_size as needed
+                self.to_conn.commit()  # Commit the transaction
+                print(f"Inserted {len(data)} rows into {tbl_request_history_table}")
+            except psycopg2.Error as e:
+                self.to_conn.rollback()  # Rollback in case of error
+                print(f"Error inserting into {tbl_request_history_table}: {e}")
+
     def transfer_files(self):
         try:
             print("Transferring old core files to via-manager")
-            source_table_name = "base_document"
+            source_table_name = "via_process"
             # Constructing the source table description
             source_table_desc = '{}.{}'.format(self.from_db_schema, source_table_name)
             # Query to select the iys_code column and base_doc_id, and group by iys_code
@@ -254,12 +417,22 @@ class PostgresSQLCon(DBConnector):
                             JSON_BUILD_OBJECT(
                                 'base_doc_id', base_doc_id,
                                 'base_doc_link', base_doc_link,
+                                'consent_cm', consent_cm,
+                                'consent_pd', consent_pd,
                                 'created_date', creation_date
                             )
                         )
                     ) AS result
-                    FROM {source_table_desc}
-                    GROUP BY iys_code
+                    FROM (
+                        SELECT DISTINCT ON (iys_code, base_doc_id, base_doc_link, consent_cm, consent_pd) 
+                            iys_code, base_doc_id, base_doc_link, consent_cm, consent_pd, creation_date
+                        FROM {source_table_desc}
+                        WHERE base_doc_id IS NOT NULL 
+                            AND base_doc_link IS NOT NULL 
+                            AND NOT (consent_cm = false AND consent_pd = false)
+                            AND NOT (consent_cm = true AND consent_pd = true)
+                    ) AS subquery
+                    GROUP BY iys_code;
                 """
 
             with self.from_conn.cursor() as cursor:
@@ -269,36 +442,20 @@ class PostgresSQLCon(DBConnector):
                 final_list = [list(x)[0] for x in records]
                 final_list = json.dumps(final_list)
                 final_list = json.loads(final_list)
-                print(type(final_list))
 
-                # url = f"http://127.0.0.1:8000/api/create_form_by_iys_code/"
-                # response = requests.post(url, json=final_list)
-                #
-                # if response.status_code != 201:
-                #     # Handle error response
-                #     print('Files not transferred.')
-                #     print(response.text)
-                # else:
-                #     # Handle successful response
-                #     print('Files transferred successfully.')
+                url = f"http://127.0.0.1:8000/api/create_form_by_iys_code/"
+                response = requests.post(url, json=final_list)
+
+                if response.status_code != 201:
+                    # Handle error response
+                    print('Files not transferred.')
+                    print(response.text)
+                else:
+                    # Handle successful response
+                    print('Files transferred successfully.')
 
         except Exception as err:
             print("Error during transfer_files: {}".format(err))
-
-    def update_form_ids(self):
-        try:
-            print("Updating form_ids")
-            source_table_desc = '{}.{}'.format(self.from_db_schema, "via_process")
-
-            with self.from_conn.cursor() as cursor:
-                cursor.execute(f"SELECT base_doc_id FROM {source_table_desc}")
-                docs = cursor.fetchall()
-                print(len(docs))
-                for doc_id in docs:
-                    print(doc_id[0])
-
-        except Exception as err:
-            print("Error during update_form_ids: {}".format(err))
 
     def migrate_async(self):
         def make_request():
@@ -320,9 +477,9 @@ class PostgresSQLCon(DBConnector):
                 return_value = completed_future.result()
                 return return_value
 
-    def update_form_ids_async(self):
+    def create_history_async(self):
         def make_request():
-            return self.update_form_ids()
+            return self.create_history()
 
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future = executor.submit(make_request)
@@ -337,6 +494,6 @@ class PostgresSQLCon(DBConnector):
             self.connect_from()
 
         if self.from_conn and self.to_conn:
-            # self.transfer_files_async()
             self.migrate_async()
-            # self.update_form_ids_async()
+            # self.transfer_files_async()
+            # self.create_history()

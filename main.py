@@ -15,7 +15,7 @@ config_from_data = {
     "password": "",
     "port": 5433
 }
-
+#
 # config_from_data = {
 #     "uri": "10.10.17.91",
 #     "db_name": "subscription",
