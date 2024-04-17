@@ -1,9 +1,9 @@
 # Define a mapping from source tables to target tables
 
 migration_map = {
-    # "via_process": "tbl_request",
+    "via_process": "tbl_request",
     "via_process_detail": "tbl_request_detail",
-    # "via_transaction": "tbl_transaction",
+    "via_transaction": "tbl_transaction",
     # "base_document": "idler form_idye dönüşecek",
     # "brand_keywords": "taşınmayacak",
     # "registration": "taşınmayacak.",
@@ -70,7 +70,6 @@ via_transaction_map = {
     'transaction_date': 'transaction_date',
     'transaction_type': 'transaction_type',  # 0 -> TOP_UP, 1 -> EXPENDITURE
     'via_process_request_id': 'request_id',
-    # via_process den request_id ile eşleştirip idsini alıp request_id olarak yaz
     'iys_via_subscription_id': 'iys_via_subscription_id'
 }
 

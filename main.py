@@ -1,29 +1,54 @@
-import signal
-import sys
-import time
-
 from db_connector import PostgresSQLCon
-from unittests import test_unittest
-from utils import TestDBConnectionThread, make_tests
+import threading
+import psycopg2
+
+
+class TestDBConnectionThread(threading.Thread):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.connection_successful = False
+        self._stop_event = threading.Event()
+
+    def stop(self):
+        self._stop_event.set()
+
+    def run(self):
+        try:
+            # Attempt to establish a connection to the old database
+            with psycopg2.connect(dbname=self.config.get("db_name", ""),
+                                  user=self.config.get("username", ""),
+                                  password=self.config.get("password", ""),
+                                  host=self.config.get("uri", ""),
+                                  port=self.config.get("port", 5432),
+                                  connect_timeout=3) as conn:
+                # Check if the connection is successful
+                if conn:
+                    print(
+                        f'Connected to: {self.config.get("uri", "")}:{self.config.get("port", 5432)}/{self.config.get("db_name", "")}/{self.config.get("db_schema", "")}')
+                    self.connection_successful = True
+        except Exception as e:
+            print(str(e))
+
 
 # old via core db
-config_from_data = {
-    "uri": "10.10.16.51",
-    "db_name": "subscription_sandbox",
-    "db_schema": "iys",
-    "username": "yugabyte",
-    "password": "",
-    "port": 5433
-}
-#
 # config_from_data = {
-#     "uri": "10.10.17.91",
-#     "db_name": "subscription",
+#     "uri": "10.10.16.51",
+#     "db_name": "subscription_sandbox",
 #     "db_schema": "iys",
 #     "username": "yugabyte",
 #     "password": "",
 #     "port": 5433
 # }
+
+config_from_data = {
+    "uri": "10.10.17.91",
+    "db_name": "subscription",
+    "db_schema": "iys",
+    "username": "yugabyte",
+    "password": "",
+    "port": 5433
+}
 
 # new via core db
 config_to_data = {
