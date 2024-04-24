@@ -31,7 +31,7 @@ via_process_map = {
     'request_id': 'request_id',
     'form_id': 'form_id',  # her base_doc_id için bir form id oluşturulacak
     'source': 'source',
-    'username': 'username'
+    'username': 'username',
 }
 
 via_process_detail_map = {
@@ -60,6 +60,8 @@ via_process_detail_map = {
     'recipient_name': 'recipientName',
     'recipient_type': 'recipientType',
     'service_provider_short_name': 'serviceProviderShortName',
+    'otp_id': 'otp_id',
+    'response_otp_code': 'response_otp_code',
 }
 
 via_transaction_map = {
@@ -245,135 +247,170 @@ tbl_status = [
 
 form_ids = [
     {
-        "id": 175,
+        "id": 208,
         "iys_code": "113338"
     },
     {
-        "id": 176,
+        "id": 209,
+        "iys_code": "603863"
+    },
+    {
+        "id": 210,
         "iys_code": "604465"
     },
     {
-        "id": 177,
+        "id": 211,
+        "iys_code": "610035"
+    },
+    {
+        "id": 212,
         "iys_code": "613482"
     },
     {
-        "id": 178,
+        "id": 213,
         "iys_code": "619378"
     },
     {
-        "id": 179,
+        "id": 214,
         "iys_code": "621237"
     },
     {
-        "id": 180,
+        "id": 215,
         "iys_code": "622168"
     },
     {
-        "id": 181,
+        "id": 216,
         "iys_code": "623032"
     },
     {
-        "id": 182,
+        "id": 217,
+        "iys_code": "631043"
+    },
+    {
+        "id": 218,
         "iys_code": "631963"
     },
     {
-        "id": 183,
+        "id": 219,
         "iys_code": "641391"
     },
     {
-        "id": 184,
+        "id": 220,
         "iys_code": "643254"
     },
     {
-        "id": 185,
+        "id": 221,
         "iys_code": "651622"
     },
     {
-        "id": 186,
+        "id": 222,
         "iys_code": "657068"
     },
     {
-        "id": 187,
+        "id": 223,
         "iys_code": "658883"
     },
     {
-        "id": 188,
+        "id": 224,
         "iys_code": "662862"
     },
     {
-        "id": 189,
+        "id": 225,
         "iys_code": "664305"
     },
     {
-        "id": 190,
+        "id": 226,
         "iys_code": "668337"
     },
     {
-        "id": 191,
+        "id": 227,
         "iys_code": "673789"
     },
     {
-        "id": 192,
+        "id": 228,
         "iys_code": "674437"
     },
     {
-        "id": 193,
+        "id": 229,
         "iys_code": "675202"
     },
     {
-        "id": 194,
+        "id": 230,
+        "iys_code": "676784"
+    },
+    {
+        "id": 231,
         "iys_code": "677439"
     },
     {
-        "id": 195,
+        "id": 232,
         "iys_code": "677857"
     },
     {
-        "id": 196,
+        "id": 233,
+        "iys_code": "685266"
+    },
+    {
+        "id": 234,
         "iys_code": "685744"
     },
     {
-        "id": 197,
+        "id": 235,
         "iys_code": "690348"
     },
     {
-        "id": 198,
+        "id": 236,
         "iys_code": "692515"
     },
     {
-        "id": 199,
+        "id": 237,
         "iys_code": "699929"
     },
     {
-        "id": 200,
+        "id": 238,
         "iys_code": "716548"
     },
     {
-        "id": 201,
+        "id": 239,
         "iys_code": "731997"
     },
     {
-        "id": 202,
+        "id": 240,
         "iys_code": "740640"
     },
     {
-        "id": 203,
+        "id": 241,
         "iys_code": "743583"
     },
     {
-        "id": 204,
+        "id": 242,
         "iys_code": "755749"
     },
     {
-        "id": 205,
+        "id": 243,
+        "iys_code": "768458"
+    },
+    {
+        "id": 244,
         "iys_code": "774587"
     },
     {
-        "id": 206,
+        "id": 245,
         "iys_code": "779932"
     },
     {
-        "id": 207,
+        "id": 246,
         "iys_code": "999100"
     }
 ]
+
+# delete from core.tbl_request tr
+# delete from core.tbl_request_detail
+# delete from core.tbl_transaction
+# delete from core.tbl_request_history
+# SELECT COUNT(*) FROM tbl_request tr
+# SELECT COUNT(*) FROM tbl_request_detail trd
+# SELECT COUNT(*) FROM tbl_transaction tt
+# SELECT COUNT(*) FROM tbl_request_history rh
+#
+# select id, iys_code from manager.tbl_hs_template tht

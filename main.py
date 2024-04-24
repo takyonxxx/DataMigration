@@ -40,15 +40,23 @@ class TestDBConnectionThread(threading.Thread):
 #     "password": "",
 #     "port": 5433
 # }
+#
+# config_from_data = {
+#     "uri": "10.10.17.91",
+#     "db_name": "subscription",
+#     "db_schema": "iys",
+#     "username": "yugabyte",
+#     "password": "",
+#     "port": 5433
+# }
 
 config_from_data = {
-    "uri": "10.10.17.91",
-    "db_name": "subscription",
+    "uri": "10.10.15.245",
+    "db_name": "via_original",
     "db_schema": "iys",
-    "username": "yugabyte",
-    "password": "",
-    "port": 5433
-}
+    "username": "via_db_snd",
+    "password": "A?n!I,xFYiHf200",
+    "port": 5001}
 
 # new via core db
 config_to_data = {

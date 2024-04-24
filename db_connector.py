@@ -5,7 +5,8 @@ import logging
 from abc import abstractmethod, ABCMeta
 from concurrent.futures import as_completed
 from datetime import datetime
-
+import multiprocessing.pool
+import functools
 import psycopg2
 import psycopg2.extras
 import requests
@@ -14,9 +15,27 @@ from psycopg2.extras import execute_values
 from maps import migration_map, via_process_map, via_process_detail_map, via_transaction_map, \
     via_process_request_status_map, tbl_stage, tbl_status, form_ids
 from tables_source import verificationType, tbl_consent_type_choices
-from utils import timeout
 
 logger = logging.getLogger(__name__)
+
+
+def timeout(max_timeout):
+    """Timeout decorator, parameter in seconds."""
+
+    def timeout_decorator(item):
+        """Wrap the original function."""
+
+        @functools.wraps(item)
+        def func_wrapper(*args, **kwargs):
+            """Closure for function."""
+            pool = multiprocessing.pool.ThreadPool(processes=1)
+            async_result = pool.apply_async(item, args, kwargs)
+            # raises a TimeoutError if execution exceeds max_timeout
+            return async_result.get(max_timeout)
+
+        return func_wrapper
+
+    return timeout_decorator
 
 
 class DBConnector(metaclass=ABCMeta):
@@ -108,6 +127,8 @@ class PostgresSQLCon(DBConnector):
 
     @timeout(5.0)
     def connect_to(self):
+        self.to_conn = None
+        self.to_connected = False
         try:
             with psycopg2.connect(dbname=self.to_db_name,
                                   user=self.to_username,
@@ -178,16 +199,31 @@ class PostgresSQLCon(DBConnector):
 
                 _all_db_values = []
                 with self.from_conn.cursor() as cursor:
-
                     if table == 'via_process_detail':
+                        # cursor.execute(f"""
+                        #     SELECT
+                        #         vpd.*,  -- All fields from via_process_detail_table
+                        #         vp.*    -- All fields from via_process_table
+                        #     FROM via_original.iys.via_process_detail vpd
+                        #     JOIN via_original.iys.via_process vp ON vpd.via_process_id = vp.id
+                        #     where consent_cm = true and consent_pd = false
+                        # """)
+                        # cursor.execute(f"""
+                        #     SELECT
+                        #         vpd.*,  -- All fields from via_process_detail_table
+                        #         vp.*    -- All fields from via_process_table
+                        #     FROM via_original.iys.via_process_detail vpd
+                        #     JOIN via_original.iys.via_process vp ON vpd.via_process_id = vp.id
+                        #     where consent_cm = false and consent_pd = true
+                        # """)
                         cursor.execute(f"""
-                            SELECT 
+                            SELECT
                                 vpd.*,  -- All fields from via_process_detail_table
                                 vp.*    -- All fields from via_process_table
-                            FROM {via_process_detail_table} vpd
-                            JOIN {via_process_table} vp ON vpd.via_process_id = vp.id
+                            FROM via_original.iys.via_process_detail vpd
+                            JOIN via_original.iys.via_process vp ON vpd.via_process_id = vp.id
+                            where consent_cm = true and consent_pd = true
                         """)
-
                     elif table == 'via_transaction':
                         # Query to select rows where via_process_request_id does not contain an underscore
                         query_no_underscore = f"""
@@ -213,9 +249,10 @@ class PostgresSQLCon(DBConnector):
                     else:
                         cursor.execute(f"SELECT * FROM {source_table_desc}")
 
+                    print(f"Calculating values of {table}")
                     rows = cursor.fetchall()
+                    print(f"Get values of {table} length : ", len(rows))
 
-                    print(f"Calculating values of {table} length : ", len(rows))
                     column_names = [desc[0] for desc in cursor.description]
 
                     if table == 'via_transaction':
@@ -241,19 +278,19 @@ class PostgresSQLCon(DBConnector):
                                         f"SELECT request_id, id FROM {via_process_table} WHERE request_id IN %s",
                                         (tuple(chunk),))
                                     for request_id, via_process_id in sub_cursor:
-                                        try:
-                                            with self.to_conn.cursor() as sub_cursor_req:
-                                                sub_cursor_req.execute(
-                                                    f"SELECT 1 FROM {table_request} WHERE id = %s",
-                                                    (via_process_id,)
-                                                )
-                                                exists = sub_cursor_req.fetchone() is not None
-                                        except psycopg2.Error as e:
-                                            exists = False
-
-                                        # If the request_id value doesn't exist, set it to a default value of 1
-                                        if not exists:
-                                            via_process_id = 1
+                                        # try:
+                                        #     with self.to_conn.cursor() as sub_cursor_req:
+                                        #         sub_cursor_req.execute(
+                                        #             f"SELECT 1 FROM {table_request} WHERE id = %s",
+                                        #             (via_process_id,)
+                                        #         )
+                                        #         exists = sub_cursor_req.fetchone() is not None
+                                        # except psycopg2.Error as e:
+                                        #     exists = False
+                                        #
+                                        # # If the request_id value doesn't exist, set it to a default value of 1
+                                        # if not exists:
+                                        #     via_process_id = 1
 
                                         via_process_ids[request_id] = via_process_id
                             except psycopg2.Error as e:
@@ -362,6 +399,30 @@ class PostgresSQLCon(DBConnector):
                                         properties_json["recipientType"] = value
                                     elif column_name == "service_provider_short_name":
                                         properties_json["serviceProviderShortName"] = value
+                                    elif column_name == "otp_id":
+                                        # notificationResponseOidList = {
+                                        #     "etkOid": value,
+                                        #     "kvkOid": None
+                                        # }
+                                        # notificationResponseOidList = {
+                                        #     "etkOid": None,
+                                        #     "kvkOid": value
+                                        # }
+                                        notificationResponseOidList = None
+                                        properties_json["notificationResponseOidList"] = \
+                                            notificationResponseOidList
+                                    elif column_name == "response_otp_code":
+                                        # notificationResponseOtpCodeList = {
+                                        #     "etkResponseOtpCode": value,
+                                        #     "kvkResponseOtpCode": None
+                                        # }
+                                        # notificationResponseOtpCodeList = {
+                                        #     "etkResponseOtpCode": None,
+                                        #     "kvkResponseOtpCode": value
+                                        # }
+                                        notificationResponseOtpCodeList = None
+                                        properties_json["notificationResponseOtpCodeList"] = \
+                                            notificationResponseOtpCodeList
                                     else:
                                         row_json[column_map[column_name]] = value
                                 elif table == 'via_transaction':
@@ -383,10 +444,12 @@ class PostgresSQLCon(DBConnector):
 
                         _all_db_values.append(row_json)
 
+                # print(_all_db_values[:10])
+
                 print(f"inserting values of {table} length : ", len(_all_db_values))
                 data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values]
                 columns = ', '.join(_all_db_values[0].keys())
-                insert_query = f"INSERT INTO {target_table_desc} ({columns}) VALUES %s ON CONFLICT (id) DO NOTHING"
+                insert_query = f"INSERT INTO {target_table_desc} ({columns}) VALUES %s ON CONFLICT (id) DO NOTHING "
 
                 with self.to_conn.cursor() as cursor:
                     try:
@@ -427,19 +490,19 @@ class PostgresSQLCon(DBConnector):
                 for column_name, value in zip(column_names, row):
                     if column_name == 'detail_id':
                         request_detail_id = value
-                        try:
-                            with self.to_conn.cursor() as sub_cursor_req:
-                                sub_cursor_req.execute(
-                                    f"SELECT 1 FROM {table_request_detail} WHERE id = %s",
-                                    (request_detail_id,)
-                                )
-                                exists = sub_cursor_req.fetchone() is not None
-                        except psycopg2.Error as e:
-                            exists = False
-
-                        # If the request_id value doesn't exist, set it to a default value of 1
-                        if not exists:
-                            request_detail_id = 1
+                        # try:
+                        #     with self.to_conn.cursor() as sub_cursor_req:
+                        #         sub_cursor_req.execute(
+                        #             f"SELECT 1 FROM {table_request_detail} WHERE id = %s",
+                        #             (request_detail_id,)
+                        #         )
+                        #         exists = sub_cursor_req.fetchone() is not None
+                        # except psycopg2.Error as e:
+                        #     exists = False
+                        #
+                        # # If the request_id value doesn't exist, set it to a default value of 1
+                        # if not exists:
+                        #     request_detail_id = 1
                         row_json["request_detail_id"] = request_detail_id
                     elif column_name == 'creation_date':
                         row_json["creation_date"] = datetime.strftime(value, '%Y-%m-%dT%H:%M:%S.%fZ')
@@ -459,10 +522,17 @@ class PostgresSQLCon(DBConnector):
 
                 _all_db_values.append(row_json)
 
-        print(f"inserting history values of {tbl_request_history_table} length : ", len(_all_db_values))
+        print(f"Getting valid_request_detail_ids...")
 
+        with self.to_conn.cursor() as cursor:
+            cursor.execute(f"SELECT id FROM {table_request_detail}")
+            valid_request_detail_ids = {row[0] for row in cursor.fetchall()}
+
+        print(f"inserting history values of {tbl_request_history_table} length : ", len(_all_db_values))
         # Prepare data for insertion
-        data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values]
+        # data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values]
+        data = [tuple(row.get(column, '') for column in _all_db_values[0].keys()) for row in _all_db_values if
+                row.get('request_detail_id') in valid_request_detail_ids]
 
         # Prepare the INSERT statement
         columns = ', '.join(_all_db_values[0].keys())
@@ -505,7 +575,6 @@ class PostgresSQLCon(DBConnector):
                         WHERE base_doc_id IS NOT NULL 
                             AND base_doc_link IS NOT NULL 
                             AND NOT (consent_cm = false AND consent_pd = false)
-                            AND NOT (consent_cm = true AND consent_pd = true)
                     ) AS subquery
                     GROUP BY iys_code;
                 """
@@ -567,8 +636,8 @@ class PostgresSQLCon(DBConnector):
             self.connect_to()
         if not self.from_conn:
             self.connect_from()
-        #
-        # if self.from_conn and self.to_conn:
-        #     self.migrate_async()
-        #     self.transfer_files_async()
-        #     self.create_history()
+
+        if self.from_conn and self.to_conn:
+            # self.migrate_async()
+            # self.transfer_files_async()
+            self.create_history()

@@ -112,6 +112,19 @@ properties = {
     }
 }
 
+
+via_process_notification_map = {
+
+    "if (consent_cm)": {
+        "otp_id": "tbl_request_detail  -> properties -> notificationResponseOidList -> etkOid",
+        "response_otp_code": "tbl_request_detail -> properties -> notificationResponseOtpCodeList -> etkResponseOtpCode"
+    },
+    "if (consent_pd)": {
+        "otp_id": "tbl_request_detail  -> properties -> notificationResponseOidList -> kvkOid",
+        "response_otp_code": "tbl_request_detail -> properties -> notificationResponseOtpCodeList -> kvkResponseOtpCode"
+    }
+}
+
 via_process_request_status_map = {
     "CLARIFICATION_SENT": {
         "tbl_request_detail_id": 1,
